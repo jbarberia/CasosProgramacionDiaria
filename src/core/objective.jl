@@ -35,9 +35,11 @@ function objective_measurement_quadratic_loss(pm::_PM.AbstractPowerModel, nw=nw_
     p = var(pm, nw, :p)
     arcs = Set(p.axes[1])
     for (i, flow) in ref(pm, nw, :flows)
+        # Las ramas fuera de servicio no están en `arcs`. Si quedan ramas en servicio
+        # (p.ej. transformadores en paralelo) éstas llevan todo el intercambio.
         indices = filter(idx -> idx in arcs, flow["branches"])
-        if length(indices) != length(flow["branches"])
-            @warn "intercambio $(flow["name"]) omitido: $(length(flow["branches"]) - length(indices)) rama(s) fuera de servicio"
+        if isempty(indices)
+            @warn "intercambio $(flow["name"]) omitido: todas sus ramas están fuera de servicio"
             continue
         end
         p_meas = sum(p[idx] for idx in indices)
