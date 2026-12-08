@@ -19,9 +19,15 @@ end
 Esta restriccion emula el poder pasar los generadores que aportan a 500 kV a 132 kV
 """
 function constraint_load_agua_del_cajon(pm::_PM.AbstractPowerModel; nw::Int=nw_id_default)
-    loads = Dict(load["source_id"] => i for (i, load) in ref(pm, :load))
-    pd_500 = var(pm, nw, :pd, loads[["LO", 1200, "99"]])
-    pd_132 = var(pm, nw, :pd, loads[["LO", 1202, "99"]])
+    loads = Dict(load["source_id"] => i for (i, load) in ref(pm, nw, :load))
+    idx_500 = get(loads, ["LO", 1200, "99"], nothing)
+    idx_132 = get(loads, ["LO", 1202, "99"], nothing)
+    if idx_500 === nothing || idx_132 === nothing
+        @warn "cargas ficticias de Agua del Cajón (1200/1202) no están en el caso, se omite la restricción"
+        return
+    end
+    pd_500 = var(pm, nw, :pd, idx_500)
+    pd_132 = var(pm, nw, :pd, idx_132)
     
     source_ids = [
         ["ME", 1602, "2 "],

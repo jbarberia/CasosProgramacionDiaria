@@ -95,13 +95,15 @@ end
 
 function constraint_fixed_power_factor(pm::_PM.AbstractACPModel, i::Int; nw::Int=nw_id_default)
     load = ref(pm, nw, :load, i)
-    tan_phi = load["pd"] / load["qd"]
+    pd0 = load["pd"]
+    qd0 = load["qd"]
     pd = var(pm, nw, :pd, i)
     qd = var(pm, nw, :qd, i)
-    if isinf(tan_phi) || isnan(tan_phi)
+    if pd0 == 0 && qd0 == 0
         @constraint(pm.model, qd == 0)
     else
-        @constraint(pm.model, pd == qd * tan_phi)
+        # pd/qd = pd0/qd0 escrito sin divisiones: evita coeficientes enormes si qd0 ≈ 0
+        @constraint(pm.model, pd * qd0 == qd * pd0)
     end
 end
 
