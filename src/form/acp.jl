@@ -124,7 +124,7 @@ function constraint_ohms_y_oltc_from(pm::AbstractACPModel, n::Int, f_bus, t_bus,
     va_to = var(pm, n, :va, t_bus)
     tm = var(pm, n, :tm, f_idx[1])    
     index = f_idx[1]
-    ta = ref(pm, :branch, index)["shift"]
+    ta = ref(pm, n, :branch, index)["shift"]
 
     JuMP.@constraint(pm.model, p_fr ==  (g+g_fr)/tm^2*vm_fr^2 + (-g)/tm*(vm_fr*vm_to*cos(va_fr-va_to-ta)) + (-b)/tm*(vm_fr*vm_to*sin(va_fr-va_to-ta)) )
     JuMP.@constraint(pm.model, q_fr == -(b+b_fr)/tm^2*vm_fr^2 - (-b)/tm*(vm_fr*vm_to*cos(va_fr-va_to-ta)) + (-g)/tm*(vm_fr*vm_to*sin(va_fr-va_to-ta)) )
@@ -146,7 +146,7 @@ function constraint_ohms_y_oltc_to(pm::AbstractACPModel, n::Int, f_bus, t_bus, f
     va_to = var(pm, n, :va, t_bus)
     tm = var(pm, n, :tm, f_idx[1])
     index = f_idx[1]
-    ta = ref(pm, :branch, index)["shift"]
+    ta = ref(pm, n, :branch, index)["shift"]
 
     JuMP.@constraint(pm.model, p_to ==  (g+g_to)*vm_to^2 + -g/tm*(vm_to*vm_fr*cos(va_to-va_fr+ta)) + -b/tm*(vm_to*vm_fr*sin(va_to-va_fr+ta)) )
     JuMP.@constraint(pm.model, q_to == -(b+b_to)*vm_to^2 - -b/tm*(vm_to*vm_fr*cos(va_to-va_fr+ta)) + -g/tm*(vm_to*vm_fr*sin(va_to-va_fr+ta)) )

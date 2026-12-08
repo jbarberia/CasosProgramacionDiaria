@@ -96,7 +96,7 @@ function set_load_bounds!(data::Dict{String, Any})
         end
         
         # Servicios auxiliares fijos
-        if load["load_owner"] in [3, 4, 5, 6, 7, 8, 9, 12, 14]
+        if get(load, "load_owner", 0) in [3, 4, 5, 6, 7, 8, 9, 12, 14]
             load["pd_min"] = load["pd"]
             load["pd_max"] = load["pd"]
             load["qd_min"] = load["qd"]
@@ -104,12 +104,25 @@ function set_load_bounds!(data::Dict{String, Any})
         end
 
         # Demanda residencial positiva
-        if load["load_owner"] in [1, 2, 901]
+        if get(load, "load_owner", 0) in [1, 2, 901]
             load["pd_min"] = 0
         end
     end
 end
 
+
+
+"""
+Verifica que el último flujo de carga de PSSE haya convergido.
+Si no, guarda el caso en `debug.sav` y lanza un error con el código de PSSE.
+"""
+function _verificar_flujo_psse(etapa::AbstractString)
+    codigo = psspy.solved()
+    if codigo != 0
+        psspy.save("debug.sav")
+        error("Flujo de carga de PSSE no convergió en '$etapa' (psspy.solved() = $codigo). Caso guardado en $(abspath("debug.sav"))")
+    end
+end
 
 
 "pf con taps y shunt moviles"
@@ -124,7 +137,7 @@ function _flujo_de_carga_con_controles()
     psspy.rsol()
     psspy.fnsl(options1=0, options5=0)  # locked
     psspy.fnsl(options1=0, options5=1)  # locked + shunt
-    @assert psspy.solved() == 0
+    _verificar_flujo_psse("flujo inicial")
 
     psspy.save("previo.sav")
     
@@ -153,7 +166,7 @@ function _flujo_de_carga_con_controles()
     end
 
     psspy.fnsl(options1=0, options5=0, options7=0)  # locked
-    @assert psspy.solved() == 0
+    _verificar_flujo_psse("flujo final")
 end
 
 "Devuelve el control conjunto en ezeiza"

@@ -192,7 +192,7 @@ function _fix_salto_grande_dispach!(source_ids, data, programacion)
     index = 1
     maq_prendidas = 0
     new_source_ids = []
-    while p_ar > 0 && maq_prendidas < 7
+    while p_ar > 0 && maq_prendidas < 7 && index <= length(source_ids)
         push!(new_source_ids, source_ids[index])
         index += 1
         maq_prendidas += 1
@@ -202,7 +202,7 @@ function _fix_salto_grande_dispach!(source_ids, data, programacion)
     # se ponen maquinas de uruguay a prender
     index = 8
     maq_prendidas = length(new_source_ids)
-    while p_ur > 0 && maq_prendidas < n_maquinas && index <= 14
+    while p_ur > 0 && maq_prendidas < n_maquinas && index <= min(14, length(source_ids))
         push!(new_source_ids, source_ids[index])
         index += 1
         maq_prendidas += 1
@@ -444,6 +444,9 @@ function map_bounds_to_case!(data, programacion)
 
     for (name, limite) in limites
         component = limite["component"]
+        if !haskey(source2idx, component)
+            error("limites.json: '$name' tiene component='$component', debe ser uno de $(collect(keys(source2idx)))")
+        end
 
         index = get(source2idx[component], limite["source_id"], nothing)
         if index === nothing
@@ -476,10 +479,15 @@ function map_summary_to_case!(data, programacion)
     
     data["area_totals"] = Dict{String, Any}()
     for (i, row) in eachrow(df) |> enumerate
+        areas = get(rge2areas, row["RGE"], nothing)
+        if areas === nothing
+            @warn "región $(row["RGE"]) de la PD no está en balance.json, se omite su demanda neta"
+            continue
+        end
         data["area_totals"][string(i)] = Dict(
-            "areas" => rge2areas[row["RGE"]],
+            "areas" => areas,
             "pd" => row[hora_str] / baseMVA
-        )        
+        )
     end
 end
 
