@@ -78,8 +78,15 @@ for (i,bus) in data["bus"]
 end
 
 
+"""
+Límites por defecto de las demandas según su dueño.
+
+No modifica las cargas que ya tienen `pd_min` (límites explícitos de
+limites.json aplicados con `map_bounds_to_case!`): lo explícito tiene prioridad.
+"""
 function set_load_bounds!(data::Dict{String, Any})
     for (i, load) in data["load"]
+        haskey(load, "pd_min") && continue
 
         # Demandas de Aluar fijas
         aluar_source_id = [
