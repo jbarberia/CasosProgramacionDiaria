@@ -88,15 +88,19 @@ function get_base_case(fecha::DateTime)
 
     # open the case in psse
     filename = casos_base[periodo][escenario]
+    if !isfile(filename)
+        error("No existe el caso base para $(Date(fecha)): $filename")
+    end
+
     psspy.psseinit()
     ierr = psspy.case(filename)
     if ierr != 0
-        msg = Dict(
+        msg = get(Dict(
             1 => "SFILE is blank.",
             2 => "error reading from SFILE, not found: $filename.",
             3 => "error opening SFILE, not found: $filename.",
             4 => "prerequisite requirements for API case are not met.",
-        )[ierr]
+        ), ierr, "psspy.case devolvió ierr=$ierr para $filename")
         error(msg)
     end
 
@@ -156,21 +160,39 @@ function _fix_salto_grande_dispach!(source_ids, data, programacion)
 
     hora_str = pd_hour_str(data["datetime"])
     sgde = programacion["MAQHID_DESPACHADAS"][!, "CENTRAL"] .== "SGDEHIAR"
-    n_maquinas = programacion["MAQHID_DESPACHADAS"][sgde, hora_str][1]
-    
+    n_maq_col = programacion["MAQHID_DESPACHADAS"][sgde, hora_str]
+
     sgdehiar = programacion["VALORES_GENERADORES"][!, "GRUPO"] .== "SGDEHIAR"
     sgdehiur = programacion["VALORES_GENERADORES"][!, "GRUPO"] .== "SGDEHIUR"
 
-    p_ar = programacion["VALORES_GENERADORES"][sgdehiar, hora_str][1]
-    p_ur = programacion["VALORES_GENERADORES"][sgdehiur, hora_str][1]
+    p_ar_col = programacion["VALORES_GENERADORES"][sgdehiar, hora_str]
+    p_ur_col = programacion["VALORES_GENERADORES"][sgdehiur, hora_str]
+
+    if isempty(n_maq_col) || isempty(p_ar_col) || isempty(p_ur_col)
+        @warn "Salto Grande: faltan datos en la PD ($hora_str), se mantiene el orden de máquinas"
+        return source_ids
+    end
+
+    n_maquinas = n_maq_col[1]
+    p_ar = p_ar_col[1]
+    p_ur = p_ur_col[1]
+
+    if n_maquinas <= 0
+        return source_ids
+    end
+
     p = p_ar + p_ur
     p_unit = p / n_maquinas
+
+    if p_unit <= 0
+        return source_ids
+    end
     
     # se ponen maquinas de argentina a prender
     index = 1
     maq_prendidas = 0
     new_source_ids = []
-    while p_ar > 0 && maq_prendidas < 7
+    while p_ar > 0 && maq_prendidas < 7 && index <= length(source_ids)
         push!(new_source_ids, source_ids[index])
         index += 1
         maq_prendidas += 1
@@ -180,7 +202,7 @@ function _fix_salto_grande_dispach!(source_ids, data, programacion)
     # se ponen maquinas de uruguay a prender
     index = 8
     maq_prendidas = length(new_source_ids)
-    while p_ur > 0 && maq_prendidas < n_maquinas && index <= 14
+    while p_ur > 0 && maq_prendidas < n_maquinas && index <= min(14, length(source_ids))
         push!(new_source_ids, source_ids[index])
         index += 1
         maq_prendidas += 1
@@ -228,8 +250,12 @@ function map_generators_to_case!(data, programacion)
         
         maq_prendidas = 0
         for source_id in source_ids
-            idx = source2index[source_id]
-            
+            idx = get(source2index, source_id, nothing)
+            if idx === nothing
+                @warn "máquina hidro $nemo: generador $source_id no existe en el caso"
+                continue
+            end
+
             if maq_prendidas < n_maquinas
                 data["gen"][idx]["gen_status"] = 1
                 maq_prendidas += 1
@@ -260,22 +286,34 @@ function map_generators_to_case!(data, programacion)
         #     _fix_agua_del_cajon_topology(data, programacion)
         # end
         
+        # generadores del grupo que existen en el caso
+        indices = String[]
+        for source_id in source_ids
+            idx = get(source2index, source_id, nothing)
+            if idx === nothing
+                @warn "máquina $nemo: generador $source_id no existe en el caso"
+                continue
+            end
+            push!(indices, idx)
+        end
+
+        if isempty(indices)
+            p_des != 0 && @warn "máquina $nemo ($p_des MW) sin generadores en el caso"
+            continue
+        end
+
         es_hidro = false
         maquinas_despachadas = 0
-        pg_max = 0
-        for source_id in source_ids
-            idx = source2index[source_id]
+        for idx in indices
             bus_i = data["gen"][idx]["gen_bus"]
             bus = data["bus"]["$bus_i"]
-            es_hidro = bus["owner"] == 6 || bus["owner"] == 901
+            es_hidro |= bus["owner"] == 6 || bus["owner"] == 901
             maquinas_despachadas += data["gen"][idx]["gen_status"]
-            pg_max += data["gen"][idx]["pmax"]
         end
         # es_hidro && @info "$nemo tiene $maquinas_despachadas máquinas despachadas"
 
-        for source_id in source_ids
-            idx = source2index[source_id]
-            bus_i = data["gen"][idx]["gen_bus"]        
+        for idx in indices
+            bus_i = data["gen"][idx]["gen_bus"]
             bus = data["bus"]["$bus_i"]
             data["gen"]["$idx"]["nemo"] = nemo
             if p_des == 0
@@ -286,23 +324,28 @@ function map_generators_to_case!(data, programacion)
                     data["gen"]["$idx"]["pg_des"] = p_des / maquinas_despachadas / data["baseMVA"]
                 else                
                     data["gen"]["$idx"]["gen_status"] = 1
-                    data["gen"]["$idx"]["pg_des"] = p_des / length(source_ids) / data["baseMVA"]                               
+                    data["gen"]["$idx"]["pg_des"] = p_des / length(indices) / data["baseMVA"]
                     bus_type = data["bus"]["$bus_i"]["bus_type"]
                     data["bus"]["$bus_i"]["bus_type"] = max(2, bus_type)
                 end
             end
         end
+    end
 
-        # if pg_des > pg_max set to pg_max.
-        for (i, gen) in data["gen"]
-            !haskey(gen, "pg_des") && continue
-            pg_max = gen["pmax"]
-            pg_des = gen["pg_des"]
-            source_id = gen["source_id"][2:end]
-            if pg_des > pg_max
-                @warn "Generator $i - $source_id with pg_des ($pg_des) out of bounds, setting to pmax $(pg_max)"
-                gen["pg_des"] = pg_max
-            end
+    # acota pg_des a los limites de los generadores en servicio
+    for (i, gen) in data["gen"]
+        !haskey(gen, "pg_des") && continue
+        gen["gen_status"] == 0 && continue
+        pg_max = gen["pmax"]
+        pg_min = gen["pmin"]
+        pg_des = gen["pg_des"]
+        source_id = gen["source_id"][2:end]
+        if pg_des > pg_max
+            @warn "Generator $i - $source_id with pg_des ($pg_des) out of bounds, setting to pmax $(pg_max)"
+            gen["pg_des"] = pg_max
+        elseif pg_des < pg_min
+            @warn "Generator $i - $source_id with pg_des ($pg_des) out of bounds, setting to pmin $(pg_min)"
+            gen["pg_des"] = pg_min
         end
     end
 end
@@ -401,6 +444,9 @@ function map_bounds_to_case!(data, programacion)
 
     for (name, limite) in limites
         component = limite["component"]
+        if !haskey(source2idx, component)
+            error("limites.json: '$name' tiene component='$component', debe ser uno de $(collect(keys(source2idx)))")
+        end
 
         index = get(source2idx[component], limite["source_id"], nothing)
         if index === nothing
@@ -433,10 +479,15 @@ function map_summary_to_case!(data, programacion)
     
     data["area_totals"] = Dict{String, Any}()
     for (i, row) in eachrow(df) |> enumerate
+        areas = get(rge2areas, row["RGE"], nothing)
+        if areas === nothing
+            @warn "región $(row["RGE"]) de la PD no está en balance.json, se omite su demanda neta"
+            continue
+        end
         data["area_totals"][string(i)] = Dict(
-            "areas" => rge2areas[row["RGE"]],
+            "areas" => areas,
             "pd" => row[hora_str] / baseMVA
-        )        
+        )
     end
 end
 

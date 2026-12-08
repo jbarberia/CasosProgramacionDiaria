@@ -16,35 +16,28 @@ end
 
 
 """
-Esta restriccion emula el poder pasar los generadores que aportan a 500 kV a 132 kV
-"""
-function constraint_load_agua_del_cajon(pm::_PM.AbstractPowerModel; nw::Int=nw_id_default)
-    loads = Dict(load["source_id"] => i for (i, load) in ref(pm, :load))
-    pd_500 = var(pm, nw, :pd, loads[["LO", 1200, "99"]])
-    pd_132 = var(pm, nw, :pd, loads[["LO", 1202, "99"]])
-    
-    source_ids = [
-        ["ME", 1602, "2 "],
-        ["ME", 1606, "1 "],
-        ["ME", 1601, "1 "],
-        ["ME", 1604, "4 "],
-        ["ME", 1600, "6 "],
-    ]
-    generators = Dict(gen["source_id"] => gen for (i, gen) in ref(pm, :gen))
+Cargas ficticias que trasladan potencia entre barras (p.ej. generación de
+Agua del Cajón que se traslada de la barra A a la barra B de 132 kV).
 
-    p_instalada = 0
-    p_despachada = pd_500 + pd_132
-    for source_id in source_ids
-        gen = get(generators, source_id, nothing)
-        isnothing(gen) && continue
-        p_instalada += gen["pmax"]
-        p_despachada += var(pm, nw, :pg, gen["index"])
+Las cargas con la misma clave `"grupo_balance"` (definida en limites.json)
+deben sumar cero en P y en Q: lo que se retira de una barra se inyecta en otra.
+El rango y el sentido del traslado se fijan con `pd_min`/`pd_max`/`qd_min`/`qd_max`.
+"""
+function constraint_load_balance_groups(pm::_PM.AbstractPowerModel; nw::Int=nw_id_default)
+    grupos = Dict{String, Vector{Int}}()
+    for (i, load) in ref(pm, nw, :load)
+        grupo = get(load, "grupo_balance", nothing)
+        grupo === nothing && continue
+        push!(get!(grupos, grupo, Int[]), i)
     end
 
-    @constraint(pm.model, pd_500 >= 0.0)
-    @constraint(pm.model, pd_132 <= 0.0)
-    @constraint(pm.model, pd_132 + pd_500 == 0.0)
-    @constraint(pm.model, p_despachada >= 0.0)
-    @constraint(pm.model, p_despachada <= p_instalada)
+    pd = var(pm, nw, :pd)
+    qd = var(pm, nw, :qd)
+    for (grupo, indices) in grupos
+        # con una sola carga en servicio no hay traslado posible: queda en cero
+        length(indices) < 2 && @warn "grupo_balance $grupo tiene una sola carga en servicio, se fija en cero"
+        @constraint(pm.model, sum(pd[i] for i in indices) == 0.0)
+        @constraint(pm.model, sum(qd[i] for i in indices) == 0.0)
+    end
 end
 

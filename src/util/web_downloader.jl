@@ -16,12 +16,13 @@ function get_doc_id(fecha::DateTime)
         "fechahasta" => Dates.format(fecha, dateformat"yyyy-mm-ddTHH:MM:SS"),
         "nemo" => NEMO
     )
-    r = HTTP.get("$BASEURL/public/findDocumentosByNemoRango"; query=params)
-    if r.status == 200
-        return JSON3.read(String(r.body))
-    else
-        error("No se pudo descargar datos de ID")
+    r = try
+        HTTP.get("$BASEURL/public/findDocumentosByNemoRango";
+            query=params, retries=3, connect_timeout=30, readtimeout=60)
+    catch e
+        error("No se pudo consultar la PD de $(Date(fecha)) en CAMMESA: $(sprint(showerror, e))")
     end
+    return JSON3.read(String(r.body))
 end
 
 
@@ -36,17 +37,18 @@ function download_zip_file(datos_archivo)
         "docId" => datos_archivo["id"],
         "nemo" => NEMO
     )
-    r = HTTP.get("$BASEURL/public/findAttachmentByNemoId"; query=params)
-
     zipfilename = datos_archivo["adjuntos"][1]["nombre"]
-    if r.status == 200
-        Base.open(zipfilename, "w") do io
-            write(io, r.body)
-        end
-        return abspath(zipfilename)
-    else
-        error("No se pudo descargar el archivo ZIP")
+    r = try
+        HTTP.get("$BASEURL/public/findAttachmentByNemoId";
+            query=params, retries=3, connect_timeout=30, readtimeout=120)
+    catch e
+        error("No se pudo descargar el archivo $zipfilename: $(sprint(showerror, e))")
     end
+
+    Base.open(zipfilename, "w") do io
+        write(io, r.body)
+    end
+    return abspath(zipfilename)
 end
 
 
@@ -70,8 +72,11 @@ function download_programacion(fecha::DateTime, force::Bool=false)
 
     @info "Descargando PD para $(Date(fecha))"
     response = get_doc_id(fecha)
-    datos_archivo = filter(d -> d["adjuntos"][1][:id] == zipfile, response)[1]
-    return download_zip_file(datos_archivo)
+    candidatos = filter(d -> !isempty(d["adjuntos"]) && d["adjuntos"][1][:id] == zipfile, response)
+    if isempty(candidatos)
+        error("CAMMESA no tiene publicada la PD $zipfile para $(Date(fecha))")
+    end
+    return download_zip_file(candidatos[1])
 end
 
 
@@ -84,14 +89,17 @@ function parse_programacion(zipfile::AbstractString)
     dataframes = Dict{String,DataFrame}()
 
     z = ZipFile.Reader(zipfile)
-    for f in z.files
-        if endswith(f.name, ".csv")
-            df = CSV.read(f, DataFrame)
-            rename!(uppercase, df)
-            dataframes[uppercase(replace(f.name, ".csv" => ""))] = df
+    try
+        for f in z.files
+            if endswith(f.name, ".csv")
+                df = CSV.read(f, DataFrame)
+                rename!(uppercase, df)
+                dataframes[uppercase(replace(f.name, ".csv" => ""))] = df
+            end
         end
+    finally
+        close(z)
     end
-    close(z)
     return dataframes
 end
 
