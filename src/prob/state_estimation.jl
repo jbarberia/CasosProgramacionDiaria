@@ -7,10 +7,8 @@ function run_state_estimation(file, model_constructor, optimizer; kwargs...)
         optimizer,
         build_state_estimation;
         multinetwork=false,
-        ref_extensions=[
-            ref_add_area_info!,
-            ref_add_zone_info!,
-        ], kwargs...)    
+        ref_extensions=[ref_add_area_info!],
+        kwargs...)    
 end
 
 
@@ -26,15 +24,6 @@ function build_state_estimation(pm::AbstractPowerModel)
     for (i, bus) in ref(pm, :ref_buses)
         @assert bus["bus_type"] == 3
         constraint_theta_ref(pm, i)        
-    end
-
-    for (i, gen) in ref(pm, :gen)
-        if !haskey(gen, "pg_des")
-            # TODO ver la mejor forma de ajuste de estos
-            # creo que dejarlos libres es buena opción
-            # Total el flujo de carga va tendiendo segun las restricciones del flujo
-            # constraint_gen_setpoint_active(pm, i)
-        end
     end
 
     # demandas: traslados entre barras (grupo_balance en limites.json)

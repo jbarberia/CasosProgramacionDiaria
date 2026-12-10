@@ -92,33 +92,12 @@ function get_base_case(fecha::DateTime)
         error("No existe el caso base para $(Date(fecha)): $filename")
     end
 
-    psspy.psseinit()
-    ierr = psspy.case(filename)
-    if ierr != 0
-        msg = get(Dict(
-            1 => "SFILE is blank.",
-            2 => "error reading from SFILE, not found: $filename.",
-            3 => "error opening SFILE, not found: $filename.",
-            4 => "prerequisite requirements for API case are not met.",
-        ), ierr, "psspy.case devolvió ierr=$ierr para $filename")
-        error(msg)
-    end
-
+    _abrir_caso(filename)
     psspy.case_title_data(
         uppercase("$periodo $escenario"), 
         Dates.format(fecha, "yyyy-mm-dd HH:MM")
     )
-
-    # parse to pm
-    data = build_pm_data()
-    merge_zi_connected_buses!(data)
-    correct_pv_bus_type!(data)
-    
-    # set reference for rebuilding
-    data["base_case"] = filename
-    data["datetime"]  = fecha
-        
-    return data
+    return _caso_a_pm(filename, fecha)
 end
 
 
@@ -137,18 +116,36 @@ A partir de un caso base convierte los datos a PM.
 Util para hacer secuencias de tiempo
 """
 function prepare_pm_case(filename::String, fecha::DateTime)
-    psspy.psseinit()
-    psspy.case(filename)
+    _abrir_caso(filename)
+    return _caso_a_pm(filename, fecha)
+end
 
-    # parse to pm
+
+"Abre el caso en PSSE; falla con un mensaje claro si `psspy.case` devuelve error."
+function _abrir_caso(filename)
+    psspy.psseinit()
+    ierr = psspy.case(filename)
+    if ierr != 0
+        msg = get(Dict(
+            1 => "SFILE is blank.",
+            2 => "error reading from SFILE, not found: $filename.",
+            3 => "error opening SFILE, not found: $filename.",
+            4 => "prerequisite requirements for API case are not met.",
+        ), ierr, "psspy.case devolvió ierr=$ierr para $filename")
+        error(msg)
+    end
+end
+
+
+"Convierte el caso abierto en PSSE a PowerModels y guarda la referencia al caso base."
+function _caso_a_pm(filename, fecha)
     data = build_pm_data()
     merge_zi_connected_buses!(data)
     correct_pv_bus_type!(data)
-    
-    # set reference for rebuilding
+
+    # referencia para reconstruir el caso
     data["base_case"] = filename
     data["datetime"]  = fecha
-
     return data
 end
 
@@ -227,6 +224,7 @@ Toma la programacion diaria y mapeo los valores de generadores al caso
 function map_generators_to_case!(data, programacion)
     config = get_configuration_data()
     hora_str = pd_hour_str(data["datetime"])
+    owners_hidro = config["limites"]["owners"]["hidro"]
 
     # Mapeo generadores
     source2index = Dict(gen["source_id"][2:end] => i for (i, gen) in data["gen"])
@@ -282,10 +280,6 @@ function map_generators_to_case!(data, programacion)
             continue
         end
 
-        # if nemo == "ACAJTV"
-        #     _fix_agua_del_cajon_topology(data, programacion)
-        # end
-        
         # generadores del grupo que existen en el caso
         indices = String[]
         for source_id in source_ids
@@ -307,7 +301,7 @@ function map_generators_to_case!(data, programacion)
         for idx in indices
             bus_i = data["gen"][idx]["gen_bus"]
             bus = data["bus"]["$bus_i"]
-            es_hidro |= bus["owner"] == 6 || bus["owner"] == 901
+            es_hidro |= bus["owner"] in owners_hidro
             maquinas_despachadas += data["gen"][idx]["gen_status"]
         end
         # es_hidro && @info "$nemo tiene $maquinas_despachadas máquinas despachadas"
@@ -443,6 +437,7 @@ function map_bounds_to_case!(data, programacion)
     )
 
     for (name, limite) in limites
+        name == "owners" && continue    # criterios por owner, ver set_load_bounds!
         component = limite["component"]
         if !haskey(source2idx, component)
             error("limites.json: '$name' tiene component='$component', debe ser uno de $(collect(keys(source2idx)))")
@@ -490,124 +485,3 @@ function map_summary_to_case!(data, programacion)
         )
     end
 end
-
-
-# """
-# Escala la demanda para que el caso cierre
-# """
-# function map_loads_to_case!(data, programacion)
-#     config = get_configuration_data()
-#     hora_str = hora_str = "H" * lpad(hour(data["datetime"]), 1, '0')
-    
-#     # obtengo programacion de demanda
-#     balance = programacion["BALANCE"]
-#     p_objetivo = filter(row -> row.VARIABLE == "Demanda Neta", balance)[!, ["RGE", hora_str]]
-#     p_objetivo[!, hora_str] /= data["baseMVA"]
-#     p_objetivo = p_objetivo |> eachrow |> Dict
-
-#     # mapeo demandas a cada region electrica    
-#     area2rge = Dict(area => rge for (rge, areas) in config["balance"]["RGE"] for area in areas)
-#     loads_in_rge = Dict(rge => [] for rge in unique(values(area2rge)))
-#     source_id2load = Dict()
-#     for (i, load) in data["load"]
-#         load["status"] == 0 && continue
-
-#         bus_i = load["load_bus"]
-#         bus = data["bus"]["$bus_i"]
-#         area = bus["area"]
-
-#         # referencia para poder agrupar demandas
-#         if haskey(area2rge, area)
-#             rge = area2rge[area]
-#             push!(loads_in_rge[rge], i)
-#         end
-
-#         # referencia para trabajar sobre demandas particulares
-#         source_id2load[load["source_id"][2:end]] = load
-#     end
-
-#     # calculo los totales y coeficientes
-#     for (rge, loads) in loads_in_rge
-        
-#         # tipo de demandas
-#         in_service_loads = [data["load"][i] for i in loads if data["load"][i]["status"] == 1]
-#         p_escalable = sum(load["pd"] for load in in_service_loads if load["scalable"])
-#         p_no_escalable = sum(load["pd"] for load in in_service_loads if !load["scalable"])
-
-#         # factor de ajuste
-#         factor = (p_objetivo[rge] - p_no_escalable) / (p_escalable)
-#         @info "Se corrige demanda en $rge en un $(round(factor * 100)) % - Objetivo: $(round(p_objetivo[rge] * 100)) MW"
-        
-#         # correcciones en casos border
-#         if factor < 0 && rge == "PAT"
-#             cubas_aluar_pat = [
-#                 [268, "1 "],
-#                 [269, "1 "],
-#                 [217, "1 "],
-#                 [193, "1 "],
-#                 ]
-#                 p_cortada = 0
-#                 for id in cubas_aluar_pat                    
-#                     load = source_id2load[id]
-#                     p_load = load["pd"]
-#                     p_cortada += p_load
-#                     factor = (p_objetivo[rge] - (p_no_escalable - p_cortada)) / (p_escalable)
-
-#                 idx = load["index"]
-#                 data["load"]["$idx"]["status"] = 0
-                
-#                 @info "Se apaga una cuba de aluar ($id) por $(round(p_load * 100, digits=0)) MW"
-#                 if factor > 0
-#                     break
-#                 end
-#             end
-#         end
-
-#         # aplico factor de ajuste
-#         nueva_demanda = 0
-#         for load in in_service_loads
-#             load["status"] == 0 && continue
-#             !load["scalable"] && continue
-
-#             idx = load["index"]
-           
-#             data["load"]["$idx"]["pd"] = data["load"]["$idx"]["pd"] * factor
-#             data["load"]["$idx"]["qd"] = data["load"]["$idx"]["qd"] * factor
-#         end        
-#     end
-# end
-
-
-# """
-# Genera una entrada en el data dict de PowerModels
-# "1" => {indices = [1, 2, 3], p_des = 1.0, name = name}
-# """
-# function map_desired_interchanges!(data, programacion)
-#     baseMVA = data["baseMVA"]
-#     config = get_configuration_data()
-#     hora_str = hora_str = "H" * lpad(hour(data["datetime"]), 1, '0')
-
-#     intercambios_programados = Dict()
-#     for (n1, n2, p) in programacion["INTERCONEXIONES"][!, ["NODO1", "NODO2", hora_str]] |> eachrow        
-#         intercambios_programados[[n1, n2]] =  p
-#         intercambios_programados[[n2, n1]] = -p
-#     end
-    
-#     mapstring2branch = Dict(br["source_id"] => i for (i, br) in data["branch"])
-#     data["interchange"] = Dict{String, Any}()
-#     for (i, (name, intercambios)) in enumerate(config["intercambios"])
-#         branches = [mapstring2branch[x] for x in intercambios["PSSE"]]
-        
-#         desired = 0
-#         for intercambio in intercambios["PD"]
-#             desired += intercambios_programados[intercambio] / baseMVA
-#         end
-        
-#         data["interchange"][string(i)] = Dict(
-#             "branches" => branches,
-#             "p_desired" => desired,
-#             "name" => name
-#         )
-            
-#     end
-# end

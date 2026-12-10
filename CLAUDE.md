@@ -59,11 +59,13 @@ Idioma del repo: español. Código, comentarios, commits y respuestas van en esp
   Todo `test/output/` está ignorado por git.
 - **Para correr varias fechas, un proceso por fecha en paralelo:** `julia --project=<repo> <script> <args>`.
 - **Las corridas propias de Claude no escriben en `test/output/`.** Así no pisan ni bloquean los archivos de una corrida que el usuario tenga en curso en su REPL.
+- **`export_case` guarda `previo.sav` en el directorio de trabajo.** Los procesos lanzados en paralelo deben correr con su carpeta de salida como directorio de trabajo, para no dejar ni pisar ese archivo en la raíz del repo.
 - **Nunca matar todos los `julia.exe`:** uno es el REPL del usuario. Detener solo los procesos lanzados por Claude.
 
 ### Guardar corridas para comparar (`scratchpad/`)
-La carpeta `scratchpad/` en la raíz del repo está ignorada por git (`scratchpad/*` en `.gitignore`). Guarda las corridas que se quieren comparar más adelante:
+La carpeta `scratchpad/` en la raíz del repo está ignorada por git (`scratchpad/` en `.gitignore`). Guarda las corridas que se quieren comparar más adelante:
 
+- **`scratchpad/scratchpad.md` es el índice:** una fila por prueba con fecha, rama, commit y una línea de resumen. Se actualiza al crear cada `testN/`.
 - **Una subcarpeta por prueba:** `scratchpad/test1/`, `scratchpad/test2/`, …
   - Al terminar una corrida, mover ahí el contenido de `test/output/`.
   - Las corridas de Claude pueden escribir directamente en su subcarpeta.
@@ -106,7 +108,7 @@ La carpeta `scratchpad/` en la raíz del repo está ignorada por git (`scratchpa
 ## Objetivo actual: rama `WLS`
 `main` tiene el estimador original: objetivo cuadrático por medición y por área, más penalidad softplus en los trafos de GBA.
 
-El objetivo es armar una rama nueva, **`WLS`**, que implemente el estimador de estado por mínimos cuadrados ponderados: `J = Σ((z−h)/σ)²`, con los pesos (σ) en configuración. Se arma desde `main`, trayendo de a poco lo que funcionó en las ramas de prueba.
+El objetivo es la rama **`WLS`** (creada desde `main`), que implementa el estimador de estado por mínimos cuadrados ponderados: `J = Σ((z−h)/σ)²`, con los pesos (σ) en configuración. Se arma desde `main`, trayendo de a poco lo que funcionó en las ramas de prueba.
 
 ### Ramas de prueba (solo referencia)
 Las ramas siguientes **fueron pruebas**: no se mergean. Se leen (`git show <rama>:<archivo>`, `git diff main..<rama>`) para recuperar ideas y código ya validados, y se reimplementa en `WLS` solo lo que conviene.
@@ -136,8 +138,9 @@ Referencia teórica: Abur & Expósito, *Power System State Estimation* (2004).
 - Detección de datos malos: capítulo 5.
 
 ## Forma de trabajo con el usuario
-- **Una rama por bloque de cambios** (`feat/...`, `fix/...`, `refactor/...`), sin commitear directo en `main`.
-- **Commitear solo lo que cambió Claude.** No tocar ni incluir los cambios sin commitear del usuario.
+- **Rama de trabajo actual: `WLS`.** Para otros bloques, una rama por bloque (`feat/...`, `fix/...`, `refactor/...`), sin commitear directo en `main` salvo que el usuario lo pida.
+- **No commitear automáticamente.** Los cambios de Claude quedan sin commitear para que el usuario los revise y los commitee junto con los suyos. Commitear solo si el usuario lo pide.
+- **No tocar ni revertir los cambios sin commitear del usuario.**
 - **Después de cambiar el estimador:**
   1. Validar las fechas de `test/state_estimation/` en paralelo.
   2. Guardar la corrida en `scratchpad/testN/` con su `README.md` y compararla con la anterior: estado de Ipopt, iteraciones, J de las mediciones reales, demanda de GBA contra la PD y flujos en los corredores.

@@ -79,12 +79,13 @@ end
 
 
 """
-Límites por defecto de las demandas según su dueño.
+Límites por defecto de las demandas según su dueño (`owners` en limites.json).
 
 No modifica las cargas que ya tienen `pd_min` (límites explícitos de
 limites.json aplicados con `map_bounds_to_case!`): lo explícito tiene prioridad.
 """
 function set_load_bounds!(data::Dict{String, Any})
+    owners = get_configuration_data()["limites"]["owners"]
     for (i, load) in data["load"]
         haskey(load, "pd_min") && continue
 
@@ -103,7 +104,7 @@ function set_load_bounds!(data::Dict{String, Any})
         end
         
         # Servicios auxiliares fijos
-        if get(load, "load_owner", 0) in [3, 4, 5, 6, 7, 8, 9, 12, 14]
+        if get(load, "load_owner", 0) in owners["cargas_fijas"]
             load["pd_min"] = load["pd"]
             load["pd_max"] = load["pd"]
             load["qd_min"] = load["qd"]
@@ -111,7 +112,7 @@ function set_load_bounds!(data::Dict{String, Any})
         end
 
         # Demanda residencial positiva
-        if get(load, "load_owner", 0) in [1, 2, 901]
+        if get(load, "load_owner", 0) in owners["cargas_no_negativas"]
             load["pd_min"] = 0
         end
     end

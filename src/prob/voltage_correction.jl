@@ -7,10 +7,7 @@ function run_voltage_correction(file, model_constructor, optimizer; kwargs...)
         optimizer,
         build_voltage_correction;
         multinetwork=false,
-        ref_extensions=[
-            ref_add_area_info!,
-            ref_add_zone_info!,
-        ], kwargs...)    
+        kwargs...)
 end
 
 
