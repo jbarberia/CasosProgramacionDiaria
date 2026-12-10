@@ -1,10 +1,4 @@
 {
-    "owners": {
-        "_nota": "Criterios por owner de PSSE. cargas_fijas y cargas_no_negativas usan el owner de la carga (set_load_bounds!): las fijas quedan en su valor base (servicios auxiliares) y las no negativas no bajan de 0, o de su valor base si es negativo. hidro usa el owner de la barra del generador (map_generators_to_case!).",
-        "cargas_fijas": [3, 4, 5, 6, 7, 8, 9, 12, 14],
-        "cargas_no_negativas": [1, 2, 901],
-        "hidro": [6, 901]
-    },
     "COMAHUE_DEMANDA_HUINCUL_DISTRIBUIDOR": {
         "component": "load",
         "source_id": ["LO", 1278, "1 "],

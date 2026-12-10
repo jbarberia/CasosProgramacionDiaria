@@ -46,11 +46,10 @@
         "rel": 0.02,
         "min_mw": 10.0
     },
-    "penalidad_trafos_gba": 50000.0,
     "pseudo_carga": {
         "rel": 0.25,
         "min_mw": 2.0,
-        "_nota": "σ = max(rel · |z|, min_mw). por_region reemplaza rel/min_mw en una región de la PD: GBA no tiene mediciones en 132 kV, el reparto lo deciden los intercambios 500/220 y la penalidad de trafos.",
+        "_nota": "σ = max(rel · |z|, min_mw). por_region reemplaza rel/min_mw en una región de la PD: GBA no tiene mediciones en 132 kV, el reparto lo deciden los intercambios 500/220 y el límite térmico de los trafos 220/132 kV (flujo_monitoreado.json).",
         "por_region": {
             "GBA": {
                 "rel": 1.0,

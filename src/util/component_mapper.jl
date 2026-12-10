@@ -24,6 +24,7 @@ function get_configuration_data()
         "intercambios",
         "limites",
         "pesos",
+        "flujo_monitoreado",
     ]
 
     config_data = Dict{String, Any}()
@@ -222,10 +223,13 @@ end
 """
 Toma la programacion diaria y mapeo los valores de generadores al caso
 """
+# owners de PSSE de las barras de generadores hidráulicos: reparten el despacho entre
+# las máquinas ya en servicio en lugar de poner en servicio todo el grupo
+const OWNERS_HIDRO = [6, 901]
+
 function map_generators_to_case!(data, programacion)
     config = get_configuration_data()
     hora_str = pd_hour_str(data["datetime"])
-    owners_hidro = config["limites"]["owners"]["hidro"]
 
     # Mapeo generadores
     source2index = Dict(gen["source_id"][2:end] => i for (i, gen) in data["gen"])
@@ -302,7 +306,7 @@ function map_generators_to_case!(data, programacion)
         for idx in indices
             bus_i = data["gen"][idx]["gen_bus"]
             bus = data["bus"]["$bus_i"]
-            es_hidro |= bus["owner"] in owners_hidro
+            es_hidro |= bus["owner"] in OWNERS_HIDRO
             maquinas_despachadas += data["gen"][idx]["gen_status"]
         end
         # es_hidro && @info "$nemo tiene $maquinas_despachadas máquinas despachadas"
@@ -438,7 +442,6 @@ function map_bounds_to_case!(data, programacion)
     )
 
     for (name, limite) in limites
-        name == "owners" && continue    # criterios por owner, ver set_load_bounds!
         component = limite["component"]
         if !haskey(source2idx, component)
             error("limites.json: '$name' tiene component='$component', debe ser uno de $(collect(keys(source2idx)))")

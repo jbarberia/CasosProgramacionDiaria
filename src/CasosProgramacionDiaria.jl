@@ -42,6 +42,7 @@ module CasosProgramacionDiaria
 
     export set_voltage_bounds!
     export set_load_bounds!
+    export set_branch_limits!
     
     export map_generators_to_case!
     export map_flows_to_case!

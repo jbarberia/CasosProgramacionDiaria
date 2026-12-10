@@ -46,6 +46,9 @@ Idioma del repo: español. Código, comentarios, commits y respuestas van en esp
 - `limites.json`: límites por componente identificados por `source_id`. Tiene precedencia sobre `set_load_bounds!`. Claves especiales:
   - `fp_libre`: carga con factor de potencia libre;
   - `grupo_balance`: traslado de generación entre barras mediante cargas ficticias.
+- `flujo_monitoreado.json`: ramas con límite térmico en el estimador (`p² + q² ≤ rate_a²`, con `rate_a` = RATEA del caso), agrupadas: cada grupo lista los `source_id` completos (en los T3, con el número de devanado al final). Lo aplica `set_branch_limits!`. Hoy tiene un grupo, `TRAFOS_220KV_GBA`: el devanado 1 (220 kV) de los 35 T3 220/132 kV de GBA.
+- `pesos.json`: σ de las mediciones y pseudo-mediciones del estimador WLS.
+- Los criterios por owner de PSSE están fijos en el código, porque no cambian con el caso: `CARGAS_FIJAS` y `CARGAS_NO_NEGATIVAS` en `utils.jl`, `OWNERS_HIDRO` en `component_mapper.jl`.
 
 ## Cómo se corre
 - **El usuario corre los tests desde su REPL de Julia en VS Code:** `cd("test"); include("runtests.jl")`.

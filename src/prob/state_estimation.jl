@@ -45,6 +45,12 @@ function build_state_estimation(pm::AbstractPowerModel)
         constraint_ohms_y_from(pm, i)
         constraint_ohms_y_to(pm, i)
         constraint_voltage_angle_difference(pm, i)
+
+        # límite térmico en S de los trafos marcados por set_branch_limits! (limites.json)
+        if get(brn, "limite_termico", false)
+            constraint_thermal_limit_from(pm, i)
+            constraint_thermal_limit_to(pm, i)
+        end
     end
 
     # flujo de lineas HVDC
@@ -62,15 +68,10 @@ function build_state_estimation(pm::AbstractPowerModel)
         end
     end
     
-    # objetivo: mínimos cuadrados ponderados + penalización de carga de trafos de GBA.
-    # Se divide por la cantidad de mediciones: el óptimo es el mismo, pero la tolerancia
+    # objetivo: mínimos cuadrados ponderados. Se divide por la cantidad de mediciones: el óptimo es el mismo, pero la tolerancia
     # absoluta de Ipopt (`tol`) queda relativa al tamaño del problema. Sin esto J vale
     # 1000-2000 y Ipopt gasta más de 100 iteraciones bajando la infactibilidad dual con el
     # objetivo ya a menos de 0.1 % del final. `measurement_report` informa J sin escalar.
-    pesos = get_configuration_data()["pesos"]
-    J_wls = objective_wls(pm)
-    penalidad_gba = objective_transformer_GBA(pm)
     n_mediciones = max(length(ref(pm, :measurements)), 1)
-
-    JuMP.@objective(pm.model, Min, (J_wls + pesos["penalidad_trafos_gba"] * penalidad_gba) / n_mediciones)
+    JuMP.@objective(pm.model, Min, objective_wls(pm) / n_mediciones)
 end

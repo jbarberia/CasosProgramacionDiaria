@@ -9,6 +9,7 @@ function prepare_case!(data, prog)
     map_bounds_to_case!(data, prog)
     map_summary_to_case!(data, prog)
     set_load_bounds!(data)
+    set_branch_limits!(data)
     build_measurements!(data)
 end
 
