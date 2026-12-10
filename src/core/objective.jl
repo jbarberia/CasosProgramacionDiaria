@@ -1,6 +1,20 @@
 
 
 """
+    softplus(z)
+
+Version numericamente estable de `log(1 + exp(z))` para expresiones de JuMP.
+Para `z >= 30` usa `z` (identico a precision de maquina) y evita que `exp`
+desborde a `Inf`, lo que hace fallar a Ipopt con INVALID_MODEL.
+Se usa `ifelse` en vez de `max`/`abs` porque estos ultimos empeoran mucho
+la convergencia de Ipopt.
+"""
+function softplus(z)
+    return JuMP.op_ifelse(JuMP.op_greater_than_or_equal_to(z, 30), z, log(1 + exp(z)))
+end
+
+
+"""
 Objetivo que penaliza desvios sin peso
 """
 function objective_measurement_quadratic_loss(pm::_PM.AbstractPowerModel, nw=nw_id_default)
@@ -19,15 +33,22 @@ function objective_measurement_quadratic_loss(pm::_PM.AbstractPowerModel, nw=nw_
 
     # interchanges
     p = var(pm, nw, :p)
+    arcs = Set(p.axes[1])
     for (i, flow) in ref(pm, nw, :flows)
-        indices = filter(idx -> idx in p.axes[1], flow["branches"])
+        # Las ramas fuera de servicio no están en `arcs`. Si quedan ramas en servicio
+        # (p.ej. transformadores en paralelo) éstas llevan todo el intercambio.
+        indices = filter(idx -> idx in arcs, flow["branches"])
+        if isempty(indices)
+            @warn "intercambio $(flow["name"]) omitido: todas sus ramas están fuera de servicio"
+            continue
+        end
         p_meas = sum(p[idx] for idx in indices)
         p_des = flow["p_des"]
         loss += (p_meas - p_des)^2
         measures += 1
     end
 
-    return loss / measures
+    return measures > 0 ? loss / measures : 0.0
 end
 
 
@@ -45,7 +66,7 @@ function objective_area_quadratic_loss(pm::_PM.AbstractPowerModel, nw=nw_id_defa
     for (i, area_total) in area_totals
         subtotal = 0.0
         for area in area_total["areas"]
-            for index in area_load[area]
+            for index in get(area_load, area, [])
                 subtotal += pd[index]
             end
         end
@@ -54,7 +75,7 @@ function objective_area_quadratic_loss(pm::_PM.AbstractPowerModel, nw=nw_id_defa
         n += 1
     end
 
-    return loss / n
+    return n > 0 ? loss / n : 0.0
 end
 
 
@@ -72,8 +93,8 @@ function objective_transformer_voltage_control(pm::_PM.AbstractPowerModel, nw=nw
 
             rho = 1.00
             alpha = 50
-            p_low  = rho/alpha * log(1+ exp(alpha * (umin - u)))
-            p_high = rho/alpha * log(1+ exp(alpha * (u - umax)))
+            p_low  = rho/alpha * softplus(alpha * (umin - u))
+            p_high = rho/alpha * softplus(alpha * (u - umax))
 
             objective += (p_low + p_high)
             n += 1
@@ -119,8 +140,8 @@ function objective_shunt_voltage_control(pm::_PM.AbstractPowerModel, nw=nw_id_de
 
             rho = 0.01
             alpha = 50
-            p_low  = rho/alpha * log(1+ exp(alpha * (umin - u)))
-            p_high = rho/alpha * log(1+ exp(alpha * (u - umax)))
+            p_low  = rho/alpha * softplus(alpha * (umin - u))
+            p_high = rho/alpha * softplus(alpha * (u - umax))
 
             objective += (p_low + p_high)
             n += 1
@@ -167,15 +188,15 @@ function objective_bus_voltage_band(pm::_PM.AbstractPowerModel, nw=nw_id_default
 
         rho = 0.01
         alpha = 50
-        p_low  = rho/alpha * log(1+ exp(alpha * (umin - u)))
-        p_high = rho/alpha * log(1+ exp(alpha * (u - umax)))
+        p_low  = rho/alpha * softplus(alpha * (umin - u))
+        p_high = rho/alpha * softplus(alpha * (u - umax))
         objective += (p_low + p_high)
 
         # objective += (vm - v_lim)^2 / dv
         n += 1
 
     end
-    return objective / n
+    return n > 0 ? objective / n : 0.0
 end
 
 
@@ -199,12 +220,12 @@ function objective_gen_reactive_power_reserve(pm::_PM.AbstractPowerModel, nw=nw_
         eps = 1e-2
         rho = 1.00
         alpha = 30.0
-        loss += rho/alpha * log(1 + exp(alpha * (q_min - q)))
-        loss += rho/alpha * log(1 + exp(alpha * (q - q_max)))
+        loss += rho/alpha * softplus(alpha * (q_min - q))
+        loss += rho/alpha * softplus(alpha * (q - q_max))
         n += 1
     end
 
-    return loss / n
+    return n > 0 ? loss / n : 0.0
 end
 
 
@@ -232,17 +253,21 @@ function objective_transformer_GBA(pm::_PM.AbstractPowerModel, nw=nw_id_default)
     ]
 
     for xfmr in xfmr_gba
-        index = source2idx[xfmr]
+        index = get(source2idx, xfmr, nothing)
+        if index === nothing
+            @warn "transformador GBA $xfmr no está en servicio en el caso, se omite su penalización"
+            continue
+        end
         p = var(pm, nw, :p, index)
         p_max =  2.8
         p_min = -2.8
         rho = 1.00
         alpha = 50
-        loss += rho/alpha * log(1 + exp(alpha * (p_min - p)))
-        loss += rho/alpha * log(1 + exp(alpha * (p - p_max)))
+        loss += rho/alpha * softplus(alpha * (p_min - p))
+        loss += rho/alpha * softplus(alpha * (p - p_max))
         n += 1
     end
 
-    return loss / n
+    return n > 0 ? loss / n : 0.0
 end
 

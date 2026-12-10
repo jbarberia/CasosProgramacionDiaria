@@ -95,13 +95,15 @@ end
 
 function constraint_fixed_power_factor(pm::_PM.AbstractACPModel, i::Int; nw::Int=nw_id_default)
     load = ref(pm, nw, :load, i)
-    tan_phi = load["pd"] / load["qd"]
+    pd0 = load["pd"]
+    qd0 = load["qd"]
     pd = var(pm, nw, :pd, i)
     qd = var(pm, nw, :qd, i)
-    if isinf(tan_phi) || isnan(tan_phi)
+    if pd0 == 0 && qd0 == 0
         @constraint(pm.model, qd == 0)
     else
-        @constraint(pm.model, pd == qd * tan_phi)
+        # pd/qd = pd0/qd0 escrito sin divisiones: evita coeficientes enormes si qd0 ≈ 0
+        @constraint(pm.model, pd * qd0 == qd * pd0)
     end
 end
 
@@ -122,7 +124,7 @@ function constraint_ohms_y_oltc_from(pm::AbstractACPModel, n::Int, f_bus, t_bus,
     va_to = var(pm, n, :va, t_bus)
     tm = var(pm, n, :tm, f_idx[1])    
     index = f_idx[1]
-    ta = ref(pm, :branch, index)["shift"]
+    ta = ref(pm, n, :branch, index)["shift"]
 
     JuMP.@constraint(pm.model, p_fr ==  (g+g_fr)/tm^2*vm_fr^2 + (-g)/tm*(vm_fr*vm_to*cos(va_fr-va_to-ta)) + (-b)/tm*(vm_fr*vm_to*sin(va_fr-va_to-ta)) )
     JuMP.@constraint(pm.model, q_fr == -(b+b_fr)/tm^2*vm_fr^2 - (-b)/tm*(vm_fr*vm_to*cos(va_fr-va_to-ta)) + (-g)/tm*(vm_fr*vm_to*sin(va_fr-va_to-ta)) )
@@ -144,7 +146,7 @@ function constraint_ohms_y_oltc_to(pm::AbstractACPModel, n::Int, f_bus, t_bus, f
     va_to = var(pm, n, :va, t_bus)
     tm = var(pm, n, :tm, f_idx[1])
     index = f_idx[1]
-    ta = ref(pm, :branch, index)["shift"]
+    ta = ref(pm, n, :branch, index)["shift"]
 
     JuMP.@constraint(pm.model, p_to ==  (g+g_to)*vm_to^2 + -g/tm*(vm_to*vm_fr*cos(va_to-va_fr+ta)) + -b/tm*(vm_to*vm_fr*sin(va_to-va_fr+ta)) )
     JuMP.@constraint(pm.model, q_to == -(b+b_to)*vm_to^2 - -b/tm*(vm_to*vm_fr*cos(va_to-va_fr+ta)) + -g/tm*(vm_to*vm_fr*sin(va_to-va_fr+ta)) )

@@ -2448,5 +2448,51 @@
         "source_id": ["ME", 3656, "6 "],
         "qmin": -0.72,
         "qmax": 0.48
+    },
+    "INTERCONEXION_BRASIL_1": {
+        "_nota": "importación/exportación con Brasil, hasta 1300 MW por carga",
+        "component": "load",
+        "source_id": ["LO", 5010, "1 "],
+        "pd_min": -13.0,
+        "pd_max": 13.0,
+        "fp_libre": true
+    },
+    "INTERCONEXION_BRASIL_2": {
+        "_nota": "importación/exportación con Brasil, hasta 1300 MW por carga",
+        "component": "load",
+        "source_id": ["LO", 5020, "1 "],
+        "pd_min": -13.0,
+        "pd_max": 13.0,
+        "fp_libre": true
+    },
+    "INTERCONEXION_PARAGUAY": {
+        "_nota": "importación/exportación con Paraguay, hasta 4000 MW",
+        "component": "load",
+        "source_id": ["LO", 43000, "99"],
+        "pd_min": -40.0,
+        "pd_max": 40.0,
+        "fp_libre": true
+    },
+    "AGUA_DEL_CAJON_BARRA_A": {
+        "_nota": "carga ficticia: generación de Agua del Cajón (634 MW instalados) que se traslada de la barra A a la barra B de 132 kV",
+        "component": "load",
+        "source_id": ["LO", 1200, "99"],
+        "pd_min": 0.0,
+        "pd_max": 6.34,
+        "qd_min": -6.34,
+        "qd_max": 6.34,
+        "fp_libre": true,
+        "grupo_balance": "AGUA_DEL_CAJON"
+    },
+    "AGUA_DEL_CAJON_BARRA_B": {
+        "_nota": "carga ficticia: contraparte en la barra B de 132 kV de AGUA_DEL_CAJON_BARRA_A",
+        "component": "load",
+        "source_id": ["LO", 1202, "99"],
+        "pd_min": -6.34,
+        "pd_max": 0.0,
+        "qd_min": -6.34,
+        "qd_max": 6.34,
+        "fp_libre": true,
+        "grupo_balance": "AGUA_DEL_CAJON"
     }
 }

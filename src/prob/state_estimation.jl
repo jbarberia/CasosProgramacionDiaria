@@ -37,19 +37,13 @@ function build_state_estimation(pm::AbstractPowerModel)
         end
     end
 
-    # demandas
-    constraint_load_agua_del_cajon(pm)    
-    
+    # demandas: traslados entre barras (grupo_balance en limites.json)
+    constraint_load_balance_groups(pm)
+
+    # factor de potencia fijo salvo interconexiones y cargas ficticias (fp_libre en limites.json)
     for (i, load) in ref(pm, :load)
-        load["load_bus"] == 5010  && continue # brasil 1
-        load["load_bus"] == 5020  && continue # brasil 2
-        load["load_bus"] == 43000 && continue # paraguay 1        
-        
-        # agua del cajon 
-        load["load_bus"] == 1200 && continue
-        load["load_bus"] == 1202 && continue
-        
-        constraint_fixed_power_factor(pm, i)        
+        get(load, "fp_libre", false) && continue
+        constraint_fixed_power_factor(pm, i)
     end
 
     # balance de potencia
