@@ -1,0 +1,146 @@
+# CasosProgramacionDiaria
+
+Genera casos de PSSE (.sav) a partir de la programación diaria (PD) de CAMMESA.
+
+El flujo es:
+1. Descargar la PD.
+2. Abrir el caso base de PSSE y pasarlo a PowerModels con PSSE2PowerModels.
+3. Mapear al caso la generación, los intercambios y los límites de la PD.
+4. Estimador de estado (JuMP + Ipopt).
+5. Corrección de tensión: taps y shunts.
+6. Exportar a PSSE.
+
+Idioma del repo: español. Código, comentarios, commits y respuestas van en español.
+
+## Requisitos y entorno
+- **PSSE instalado localmente.** `psspy` se usa a través de PSSE2PowerModels.
+  - Un proceso de Julia **no puede tener dos casos de PSSE abiertos**. Cada caso necesita su propio proceso.
+  - En cambio, varios procesos en paralelo sí funcionan, y es la forma rápida de correr varias fechas.
+- **Ipopt con `nlp_scaling_method => "none"`.** Evita el error de OpenBLAS (entorno de 32 bits en una máquina de 64 bits). Ver README.
+- **Ipopt deja bloqueado su `output_file` hasta que corre el GC.** Hay que llamar a `GC.gc()` antes de leer o mover el log. Si no, dos corridas que comparten carpeta chocan (`INVALID_OPTION` o `Permission denied`).
+- **API pública de CAMMESA** (`src/util/web_downloader.jl`). A veces responde 503: en ese caso hay que reintentar, no es un bug.
+- **`Manifest.toml` no está versionado.** Un worktree nuevo necesita copiarlo para precompilar.
+
+## Estructura
+| Ruta | Contenido |
+|---|---|
+| `src/CasosProgramacionDiaria.jl` | Módulo y exports. |
+| `src/util/web_downloader.jl` | Descarga y parseo de la PD (`get_programacion_diaria`). |
+| `src/util/component_mapper.jl` | `get_base_case`, `prepare_pm_case` y los `map_*_to_case!`: generadores, intercambios (`flows`), límites y resumen por región. |
+| `src/util/utils.jl` | `set_voltage_bounds!`, `set_load_bounds!`, `set_start_values!`, `export_case` (flujo de PSSE con controles). |
+| `src/core/` | Extensiones de PowerModels: `ref`, `variable`, `constraint`, `constraint_template`, `objective`. |
+| `src/form/` | Formulaciones `acp` y `apo`. |
+| `src/prob/state_estimation.jl` | `run_state_estimation` / `build_state_estimation`. |
+| `src/prob/voltage_correction.jl` | `run_voltage_correction`. |
+| `src/cases/inv26pi.sav` | Caso base. Hoy se usa el pico de invierno para todas las fechas y horas. En `otros/` hay escenarios que no se usan. |
+| `src/config/*.json` | Mapeo manual PD → caso (ver abajo). |
+| `test/` | Tests por fecha. |
+
+### Configuración (`src/config/`)
+- `maqhid.json`, `valores_generadores.json`: nemotécnico de la PD → máquinas del caso (`[bus, id]`).
+- `balance.json`: regiones de la PD → áreas de PSSE.
+  - PAT queda sin áreas a propósito: no se sabe si el total de la PD incluye a Aluar.
+- `intercambios.json`: corredores de la PD (columnas de la PD) → ramas del caso.
+- `limites.json`: límites por componente identificados por `source_id`. Tiene precedencia sobre `set_load_bounds!`. Claves especiales:
+  - `fp_libre`: carga con factor de potencia libre;
+  - `grupo_balance`: traslado de generación entre barras mediante cargas ficticias.
+
+## Cómo se corre
+- **El usuario corre los tests desde su REPL de Julia en VS Code:** `cd("test"); include("runtests.jl")`.
+  - Claude no puede escribir en ese REPL.
+  - Para que el usuario inspeccione algo, darle un script para `include` que deje las variables en el ámbito global.
+- **Cada fecha es un archivo** `test/state_estimation/yyyy-mm-dd_HH.jl`. Deja en `test/output/<fecha>/`:
+  - el `.sav`;
+  - el `.xlsx` de resumen;
+  - los logs de Ipopt (`*_se.log`, `*_vc.log`).
+
+  Todo `test/output/` está ignorado por git.
+- **Para correr varias fechas, un proceso por fecha en paralelo:** `julia --project=<repo> <script> <args>`.
+- **Las corridas propias de Claude no escriben en `test/output/`.** Así no pisan ni bloquean los archivos de una corrida que el usuario tenga en curso en su REPL.
+- **Nunca matar todos los `julia.exe`:** uno es el REPL del usuario. Detener solo los procesos lanzados por Claude.
+
+### Guardar corridas para comparar (`scratchpad/`)
+La carpeta `scratchpad/` en la raíz del repo está ignorada por git (`scratchpad/*` en `.gitignore`). Guarda las corridas que se quieren comparar más adelante:
+
+- **Una subcarpeta por prueba:** `scratchpad/test1/`, `scratchpad/test2/`, …
+  - Al terminar una corrida, mover ahí el contenido de `test/output/`.
+  - Las corridas de Claude pueden escribir directamente en su subcarpeta.
+- **Cada subcarpeta lleva un `README.md`** con:
+  - **commit y rama** de la corrida (`git rev-parse --short HEAD`, `git branch --show-current`) y si había cambios sin commitear (`git status --short`);
+  - **qué se hizo:** el cambio o la variante probada, los parámetros que se tocaron (p.ej. `max_iter`, pesos) y las fechas que se corrieron;
+  - **resultados principales:** estado de Ipopt, iteraciones, J de las mediciones reales, demanda de GBA contra la PD, y las rutas de los .sav.
+- **Para comparar**, leer los `README.md` y los archivos de salida de dos subcarpetas. No volver a correr una prueba que ya está guardada.
+
+## Convenciones del modelo
+- **Unidades:** pu con base 100 MVA. Los reportes en MW multiplican por `baseMVA`.
+- **Hora de la PD:** las columnas van de `H01` a `H24`. `pd_hour_str(DateTime)` devuelve `H(h+1)`, así que las 03:00 son **H04**. Ojo al leer valores de la PD a mano.
+- **Identificación de componentes:** por `source_id` de PSSE2PowerModels (`["LO", bus, "id"]`, `["BR", ...]`, ramas de T3 con su devanado). Los ids van con padding a 2 caracteres.
+- **Qué trae PSSE2PowerModels:**
+  - bus: `area`, `zone`, `owner`, `base_kv`;
+  - load: `load_owner`, `scalable`;
+  - gen: sin owner ni nombre;
+  - T3: sin `rate_a`;
+  - shunts conmutables: `bs_min`/`bs_max` (BSWMIN/BSWMAX) y `mode`.
+
+  Si hace falta otro dato del caso, conviene agregarlo en el paquete y no fijarlo en el código.
+- **`set_start_values!`:** fija el rango de los shunts con `mode == 0`.
+
+## Datos de dominio (dados por el usuario)
+- **Rangos especiales en `limites.json`:**
+  - Brasil: LO 5010 y 5020, ±1300 MW cada una;
+  - Paraguay: LO 43000, ±4000 MW;
+  - Agua del Cajón: cargas ficticias LO 1200 → 1202, que trasladan generación entre barras de 132 kV.
+- **GBA (área 4) no tiene mediciones en 132 kV.** Sus trafos 220/132 kV llevan un límite de ±280 MW.
+- **Uruguay (área 99)** está fuera de las regiones de la PD.
+- **Aluar** queda libre: la regula el intercambio PATAGONIA_ALUAR.
+- **ME 621–624** (área 16) están apagadas en el caso base real.
+- **Baterías (BESS):** el usuario las apaga en el .sav mientras no estén en servicio. No detectarlas por `pmin = -pmax`: hay máquinas de ±9999 que no son baterías.
+- **Problemas de datos conocidos:**
+  - importaciones IMACT* sin mapear;
+  - varios cientos de MW por hora de térmicas, eólicas y solares sin mapear;
+  - algunos `pmax` del .sav son menores que la PD (ELBIEO, LREYHB, SJMTEO).
+- **Caso base único (pico de invierno):** en horas de valle el caso trae reactivo capacitivo de sobra. Con factor de potencia fijo, el estimador infla la demanda de GBA para absorberlo; en 2026-03-27 03h fueron unos 1100 MW de más, entrando por Rodríguez 500/220. Dejar libres los shunts (conmutables y capacitores fijos) en el estimador lo corrige (ver abajo).
+
+## Objetivo actual: rama `WLS`
+`main` tiene el estimador original: objetivo cuadrático por medición y por área, más penalidad softplus en los trafos de GBA.
+
+El objetivo es armar una rama nueva, **`WLS`**, que implemente el estimador de estado por mínimos cuadrados ponderados: `J = Σ((z−h)/σ)²`, con los pesos (σ) en configuración. Se arma desde `main`, trayendo de a poco lo que funcionó en las ramas de prueba.
+
+### Ramas de prueba (solo referencia)
+Las ramas siguientes **fueron pruebas**: no se mergean. Se leen (`git show <rama>:<archivo>`, `git diff main..<rama>`) para recuperar ideas y código ya validados, y se reimplementa en `WLS` solo lo que conviene.
+
+| Rama | Qué se probó | Resultado |
+|---|---|---|
+| `feat/estimador-ponderado` | WLS con pesos en `src/config/pesos.json` y armado de mediciones en `src/util/measurements.jl`; pseudo-mediciones de carga (σ por región) y de generación para máquinas sin medición (`pg_base·k_gen`, σ 30 % de pmax). | Base del WLS. Sin pseudo-medición, los generadores sin medición actuaban como fuente libre. GBA necesita σ amplio (100 %) porque no tiene mediciones en 132 kV. |
+| `feat/generadores-sin-medicion` | Modo "cero" (z = 0) para los generadores sin medición. | Descartado: no movió GBA y empeoró J. |
+| `feat/escala-area` | Escala única de demanda por grupo de áreas (Uruguay, área 99), `pd = k·pd_base`, para regular su intercambio. | Sirve: converge en las 6 fechas, contra 3 con ITERATION_LIMIT sin escala. Las cargas negativas deben quedar fuera del grupo. |
+| `refactor/simplificacion` | Límite de los trafos de GBA como `p_max` en `limites.json` (cota dura, `constraint_branch_p_max`), en lugar de penalidad en el objetivo; criterios por owner en una sección `owners` de `limites.json`; se eliminan el código muerto y el tratamiento de baterías. | Mismos resultados con un modelo más simple. 2026-03-27 03h queda en ITERATION_LIMIT por el problema de reactivo de abajo. |
+
+**Prueba de shunts libres en el estimador** (scripts de scratch, sin rama). Los shunts son variables: los conmutables dentro de BSWMIN/BSWMAX y los capacitores fijos entre 0 y su valor.
+
+| 2026-03-27 03h | PD | sin shunts libres | con shunts libres |
+|---|---|---|---|
+| Demanda GBA (MW) | 4054 | 5168 | 4184 |
+| J de las mediciones reales | – | 1488 | 480 |
+
+- 2026-06-03 01h pasa de ITERATION_LIMIT a óptimo.
+- El caso de pico 2026-02-04 14h casi no cambia.
+- Con solo los conmutables no alcanza.
+- Falta definir cómo exportar al .sav los valores intermedios de los shunts fijos.
+
+Referencia teórica: Abur & Expósito, *Power System State Estimation* (2004).
+- Pseudo-mediciones: sección 1.3.
+- WLS y WLS con restricciones: secciones 2.4–2.6 y 3.5.
+- Detección de datos malos: capítulo 5.
+
+## Forma de trabajo con el usuario
+- **Una rama por bloque de cambios** (`feat/...`, `fix/...`, `refactor/...`), sin commitear directo en `main`.
+- **Commitear solo lo que cambió Claude.** No tocar ni incluir los cambios sin commitear del usuario.
+- **Después de cambiar el estimador:**
+  1. Validar las fechas de `test/state_estimation/` en paralelo.
+  2. Guardar la corrida en `scratchpad/testN/` con su `README.md` y compararla con la anterior: estado de Ipopt, iteraciones, J de las mediciones reales, demanda de GBA contra la PD y flujos en los corredores.
+  3. Pasar al usuario las rutas de los .sav.
+- **Ante un resultado raro, diagnosticar antes de cambiar el modelo:**
+  - balance global de la PD contra z y h;
+  - residuos por intercambio;
+  - reactivo por área: barras en vmax/vmin, generadores en qmin/qmax, MVAr de shunts.

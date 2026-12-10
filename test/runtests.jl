@@ -25,6 +25,6 @@ include("state_estimation/2026-06-03_01.jl")
 
 
 # elimina zips
-# rm.(filter(x -> endswith(x, ".zip"), readdir(".")))
-# rm.(filter(x -> endswith(x, ".sav"), readdir(".")))
+rm.(filter(x -> endswith(x, ".zip"), readdir(".")))
+rm.(filter(x -> endswith(x, ".sav"), readdir(".")))
 
