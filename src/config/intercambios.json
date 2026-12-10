@@ -1611,7 +1611,6 @@
         ],
         "PD": [["COBOS  5", "COBOS  3"]]
     },
-
     "NOA_S.JUANCITO_500_132": {
         "PSSE": [["T3", 8008, 8300, 8804, "1 ", 1]],
         "PD": [["JUANCI 5", "JUANCI 1"]]
@@ -1620,13 +1619,13 @@
         "PSSE": [["T3", 8010, 8302, 8803, "1 ", 1]],
         "PD": [["MQUEMA 5", "MQUEMA 1"]]
     },
-    "CUY_NUEVA_SAN_JUAN_LA_BEBIDA": {
-        "PSSE": [["LII", 7203, 7255, "1 "]],
-        "PD": [["NSJUAN 1", "BEBIDA 1"]]
+    "CUY_C.HONDA_SAN_JUAN_132": {
+        "PSSE": [["LII", 7202, 7244, "1 "]],
+        "PD": [["CHONDA 1", "S.JUAN 1"]]
     },
-    "CUY_RIELES_SAN_JUAN": {
-        "PSSE": [["LII", 7239, 7244, "1 "]],
-        "PD": [["P.RIEL 1", "S.JUAN 1"]]
+    "CUY_CRUZ_DE_PIEDRA_SAN_JUAN": {
+        "PSSE": [["LII", 7103, 7110, "1 "]],
+        "PD": [["PIEDRA 2", "S.JUAN 2"]]
     },
     "CUY_NUEVA_SAN_JUAN_SAN_JUAN": {
         "PSSE": [
@@ -1635,9 +1634,20 @@
         ],
         "PD": [["NSJUAN 1", "S.JUAN 1"]]
     },
-    "CUY_CRUZ_DE_PIEDRA_SAN_JUAN": {
-        "PSSE": [["LII", 7102, 7103, "1 "]],
-        "PD": [["PIEDRA 2", "S.JUAN 2"]]
+    "CUY_RIELES_LA_BEBIDA": {
+        "PSSE": [
+            ["LII", 7239, 7255, "1 "],
+            ["LII", 7239, 7255, "2 "]
+        ],
+        "PD": [["P.RIEL 1", "BEBIDA 1"]]
+    },
+    "CUY_NUEVA_SAN_JUAN_LA_BEBIDA": {
+        "PSSE": [["LII", 7203, 7255, "1 "]],
+        "PD": [["NSJUAN 1", "BEBIDA 1"]]
+    },
+    "CUY_RIELES_SAN_JUAN": {
+        "PSSE": [["LII", 7239, 7244, "1 "]],
+        "PD": [["P.RIEL 1", "S.JUAN 1"]]
     },
     "CUY_CRUZ_DE_PIEDRA_GRAN_MENDOZA_220": {
         "PSSE": [

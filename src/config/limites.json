@@ -1994,6 +1994,12 @@
         "pd_min": 0.00,
         "pd_max": 0.50
     },
+    "CUYO_DEMANDA_CAÑADA_HONDA": {
+        "component": "load",
+        "source_id": ["LO", 7532, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 0.30
+    },
     "CUYO_DEMANDA_TUNUYAN_66": {
         "component": "load",
         "source_id": ["LO", 7556, "1 "],
@@ -2036,17 +2042,23 @@
         "pd_min": 0.00,
         "pd_max": 0.75
     },
-    "CUYO_DEMANDA_SAN_JUAN": {
+    "CUYO_DEMANDA_SAN_JUAN_33": {
         "component": "load",
         "source_id": ["LO", 7502, "1 "],
         "pd_min": 0.00,
-        "pd_max": 1.65
+        "pd_max": 1.00
+    },
+    "CUYO_DEMANDA_SAN_JUAN_13": {
+        "component": "load",
+        "source_id": ["LO", 7620, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 0.30
     },
     "CUYO_DEMANDA_SAN_JUAN_132": {
         "component": "load",
         "source_id": ["LO", 7244, "1 "],
         "pd_min": 0.00,
-        "pd_max": 0.25
+        "pd_max": 0.50
     },
     "CENTRO_VILLA_MARIA_NORTE": {
         "component": "load",

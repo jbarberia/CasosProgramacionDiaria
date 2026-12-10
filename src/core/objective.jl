@@ -90,6 +90,17 @@ function objective_transformer_voltage_control(pm::_PM.AbstractPowerModel, nw=nw
 end
 
 
+"""
+    _penalidad_movimiento(dt, eps)
+
+Pseudo-Huber `sqrt(dt² + eps²)/eps - 1`: cuadrática para `|dt| ≪ eps` y lineal para
+`|dt| ≫ eps`, así que favorece mover pocos elementos. Es convexa; la anterior,
+`dt²/(dt² + eps²)`, tenía curvatura negativa para `|dt| > eps/√3` y obligaba a Ipopt a
+regularizar el Hessiano.
+"""
+_penalidad_movimiento(dt, eps) = sqrt(dt^2 + eps^2) / eps - 1
+
+
 function objective_transformer_movement(pm::_PM.AbstractPowerModel, nw=nw_id_default)
     eps  = 0.0125
     loss = 0.0
@@ -103,7 +114,7 @@ function objective_transformer_movement(pm::_PM.AbstractPowerModel, nw=nw_id_def
         is_fixed(tm) && continue
         t0 = branch["tm_start"]
         dt = tm - t0
-        loss += dt^2 / (dt^2 + eps^2)
+        loss += _penalidad_movimiento(dt, eps)
         n += 1
     end
     return n > 0 ? loss / n : 0.0
@@ -146,7 +157,7 @@ function objective_shunt_movement(pm::_PM.AbstractPowerModel, nw=nw_id_default)
         is_fixed(bs) && continue
         b0 = shunt["bs_start"]
         dt = bs - b0
-        loss += dt^2 / (dt^2 + eps^2)
+        loss += _penalidad_movimiento(dt, eps)
         n += 1
     end
     return n > 0 ? loss / n : 0.0
