@@ -5,30 +5,24 @@ using JuMP
 using DataFrames
 using Dates
 using Test
-using Logging
+include("utils.jl")
 
-optimizer = JuMP.optimizer_with_attributes(
-    Ipopt.Optimizer,
-    "tol"=>1e-4,
-    "max_iter"=>200,
-    "acceptable_tol" => 1e-4,
-    "acceptable_iter" => 15,
-    "print_level"=>5,
-    "nlp_scaling_method"=>"none", # al parecer falla el caso aca   
-)
+include("web_downloader.jl")
+include("component_mapper.jl")
 
-# logger
-open("logger.log", "w") do log_file
-    test_logger = SimpleLogger(log_file, Logging.Warn)
-    with_logger(test_logger) do
-        include("web_downloader.jl")
-        include("component_mapper.jl")
-        include("state_estimation.jl")
-        # include("escenarios.jl")
-    end
-end
+include("state_estimation/2025-02-10_14.jl")
+include("state_estimation/2025-06-06_20.jl")
+include("state_estimation/2025-11-29_15.jl")
+include("state_estimation/2026-02-04_14.jl")
+include("state_estimation/2026-02-10_14.jl")
+include("state_estimation/2026-03-27_03.jl")
+include("state_estimation/2026-06-03_01.jl")
+
+
+# include("escenarios.jl")
+
 
 # elimina zips
-rm.(filter(x -> endswith(x, ".zip"), readdir(".")))
-rm.(filter(x -> endswith(x, ".sav"), readdir(".")))
-rm.(filter(x -> endswith(x, ".log"), readdir(".")))
+# rm.(filter(x -> endswith(x, ".zip"), readdir(".")))
+# rm.(filter(x -> endswith(x, ".sav"), readdir(".")))
+
