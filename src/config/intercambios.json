@@ -149,7 +149,10 @@
         "PD":[["ABASTO 5", "RODRIG 5"]]
     },
     "GBA_EZEIZA_RODRIGUEZ": {
-        "PSSE":[["LII", 3000, 3004, "A "]],
+        "PSSE":[
+            ["LII", 3000, 3004, "A "],
+            ["LII", 3003, 3004, "B "]
+        ],
         "PD":[["EZEIZA 5", "RODRIG 5"]]
     },
     "GBA_HENDERSON_EZEIZA": {

@@ -117,6 +117,9 @@ La carpeta `scratchpad/` en la raíz del repo está ignorada por git (`scratchpa
   - Para ver si un nodo de la PD es equivalente, calcular el balance de nodos de la PD (`scratchpad/analisis-chonda/balance_pd.jl`).
   - Los signos de la PD están bien: invertir un corredor rompe el balance del nodo vecino.
   - Es probable que otros corredores con residuo sistemático sean del mismo tipo: Villa Lía–T.Areco, Acindar.
+- **Bypass en Ezeiza (GBA 500 kV).** Abasto, Ezeiza y Rodríguez tienen dos circuitos por tramo. En operación normal, un circuito Abasto–Ezeiza y uno Ezeiza–Rodríguez se unen por un bypass en Ezeiza y forman Abasto–Rodríguez directo.
+  - En el caso es la barra 3003 (punto de bypass): `LII 3002 3003 "A "` + `LII 3003 3004 "B "`, con `LII 3000 3004 "B "` fuera de servicio.
+  - La PD mide EZEIZA–RODRIG en el extremo Rodríguez, así que incluye la línea A y el tramo 3003–3004 B: EZ-ROD ≈ A + ABASTO–RODRIG. No es doble conteo.
 - **Cañada Honda (CUY, barra 7532 a 33 kV)** es radial desde San Juan 132 kV y tiene generación solar chica (HON1FV, HON4FV). La LO 7532 tiene un tope de 30 MW en `limites.json`, pero de la misma barra cuelgan los alimentadores radiales 7541 y 7542.
 - **Valle con el caso de pico:** en horas de valle el caso de pico trae reactivo capacitivo de sobra. Con factor de potencia fijo, el estimador infla la demanda de GBA para absorberlo; en 2026-03-27 03h fueron unos 1100 MW de más, entrando por Rodríguez 500/220. Se resolvió con el caso de valle `inv26va`: 4208 MW contra 4054 de la PD. Dejar libres los shunts en el estimador también lo corregía (ver abajo).
 
