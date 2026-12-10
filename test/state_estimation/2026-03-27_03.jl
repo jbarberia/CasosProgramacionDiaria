@@ -1,6 +1,3 @@
-# importa utilidades
-include(joinpath(@__DIR__, "utils.jl"))
-
 # obtiene fecha
 filename = basename(@__FILE__) |> splitext |> first
 dir = joinpath(dirname(@__DIR__), "output", filename)

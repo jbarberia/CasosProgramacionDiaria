@@ -18,7 +18,9 @@ Idioma del repo: español. Código, comentarios, commits y respuestas van en esp
   - En cambio, varios procesos en paralelo sí funcionan, y es la forma rápida de correr varias fechas.
 - **Ipopt con `nlp_scaling_method => "none"`.** Evita el error de OpenBLAS (entorno de 32 bits en una máquina de 64 bits). Ver README.
 - **Ipopt deja bloqueado su `output_file` hasta que corre el GC.** Hay que llamar a `GC.gc()` antes de leer o mover el log. Si no, dos corridas que comparten carpeta chocan (`INVALID_OPTION` o `Permission denied`).
-- **API pública de CAMMESA** (`src/util/web_downloader.jl`). A veces responde 503: en ese caso hay que reintentar, no es un bug.
+- **API pública de CAMMESA** (`src/util/web_downloader.jl`). Corre en OpenShift y a veces se queda sin pods: responde 503 "Application is not available" a cualquier consulta, durante entre uno y varios minutos.
+  - `_get_cammesa` reintenta con esperas de 5 a 90 s, unos 3 minutos en total.
+  - Los ZIPs quedan en una caché compartida, `test/output/pd_cache/`, así que solo se consulta a CAMMESA una vez por fecha.
 - **`Manifest.toml` no está versionado.** Un worktree nuevo necesita copiarlo para precompilar.
 
 ## Estructura
