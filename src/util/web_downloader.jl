@@ -4,6 +4,49 @@ Funciones para descargar la programacion diaria
 const NEMO = "PROGRAMACION_DIARIA"
 const BASEURL = "https://api.cammesa.com/pub-svc"
 
+# Esperas (s) entre reintentos. El servicio de CAMMESA corre en OpenShift y a veces
+# se queda sin pods por alrededor de un minuto: responde 503 "Application is not available"
+# a cualquier consulta. Los reintentos cortos por defecto de HTTP.jl no cubren esa caída.
+const ESPERAS_REINTENTO = (5, 15, 30, 60, 90)
+
+# Carpeta por defecto de la caché de ZIPs, compartida por todos los procesos y corridas
+const PD_CACHE = joinpath(dirname(dirname(@__DIR__)), "test", "output", "pd_cache")
+
+
+"""
+    _get_cammesa(url, query, descripcion; readtimeout=60)
+
+GET a la API de CAMMESA. Reintenta ante errores de red, 429 y 5xx, esperando
+`ESPERAS_REINTENTO` entre intentos. Cualquier otro estado es un error inmediato.
+"""
+function _get_cammesa(url, query, descripcion; readtimeout=60)
+    n = length(ESPERAS_REINTENTO) + 1
+    for intento in 1:n
+        r = try
+            HTTP.get(url; query=query, retries=0, status_exception=false,
+                connect_timeout=30, readtimeout=readtimeout)
+        catch e
+            e
+        end
+
+        r isa HTTP.Response && r.status == 200 && return r
+
+        motivo = if r isa HTTP.Response
+            r.status == 503 ? "HTTP 503, servicio de CAMMESA no disponible" : "HTTP $(r.status)"
+        else
+            first(first(split(sprint(showerror, r), '\n')), 200)
+        end
+        reintentable = !(r isa HTTP.Response) || r.status == 429 || r.status >= 500
+        if !reintentable || intento == n
+            error("No se pudo $descripcion: $motivo ($intento intento(s))")
+        end
+
+        espera = ESPERAS_REINTENTO[intento]
+        @warn "No se pudo $descripcion ($motivo). Reintento $intento/$(n - 1) en $espera s"
+        sleep(espera)
+    end
+end
+
 
 """
     get_doc_id(fecha::DateTime)
@@ -16,38 +59,36 @@ function get_doc_id(fecha::DateTime)
         "fechahasta" => Dates.format(fecha, dateformat"yyyy-mm-ddTHH:MM:SS"),
         "nemo" => NEMO
     )
-    r = try
-        HTTP.get("$BASEURL/public/findDocumentosByNemoRango";
-            query=params, retries=3, connect_timeout=30, readtimeout=60)
-    catch e
-        error("No se pudo consultar la PD de $(Date(fecha)) en CAMMESA: $(sprint(showerror, e))")
-    end
+    r = _get_cammesa("$BASEURL/public/findDocumentosByNemoRango", params,
+        "consultar la PD de $(Date(fecha)) en CAMMESA")
     return JSON3.read(String(r.body))
 end
 
 
 """
-    download_zip_file(datos_archivo)
+    download_zip_file(datos_archivo, dir=".")
 
-Descarga el archivo ZIP dado por los metadatos.
+Descarga el archivo ZIP dado por los metadatos en la carpeta `dir`.
 """
-function download_zip_file(datos_archivo)
+function download_zip_file(datos_archivo, dir::AbstractString=".")
     params = Dict(
         "attachmentId" => datos_archivo["adjuntos"][1]["id"],
         "docId" => datos_archivo["id"],
         "nemo" => NEMO
     )
-    zipfilename = datos_archivo["adjuntos"][1]["nombre"]
-    r = try
-        HTTP.get("$BASEURL/public/findAttachmentByNemoId";
-            query=params, retries=3, connect_timeout=30, readtimeout=120)
-    catch e
-        error("No se pudo descargar el archivo $zipfilename: $(sprint(showerror, e))")
-    end
+    zipfilename = joinpath(dir, datos_archivo["adjuntos"][1]["nombre"])
+    r = _get_cammesa("$BASEURL/public/findAttachmentByNemoId", params,
+        "descargar el archivo $(basename(zipfilename))"; readtimeout=120)
 
-    Base.open(zipfilename, "w") do io
+    # escribe en un temporal y renombra: otro proceso puede estar descargando la misma fecha
+    mkpath(dir)
+    tmp, io = mktemp(dir)
+    try
         write(io, r.body)
+    finally
+        close(io)
     end
+    mv(tmp, zipfilename; force=true)
     return abspath(zipfilename)
 end
 
@@ -58,25 +99,27 @@ end
 
 
 """
-    download_programacion(fecha::DateTime)
+    download_programacion(fecha::DateTime, force::Bool=false; cache_dir=PD_CACHE)
 
-Descarga el ZIP correspondiente a la fecha indicada.
+Descarga el ZIP correspondiente a la fecha indicada en `cache_dir`. Si ya está
+en la caché lo reutiliza, salvo que `force` sea `true`.
 """
-function download_programacion(fecha::DateTime, force::Bool=false)
-    zipfile = pd_zip_filename(fecha)
+function download_programacion(fecha::DateTime, force::Bool=false; cache_dir::AbstractString=PD_CACHE)
+    zipname = pd_zip_filename(fecha)
+    zipfile = joinpath(cache_dir, zipname)
 
     if isfile(zipfile) && !force
-        @info "Usando PD ya descargada: $(basename(zipfile))"
+        @info "Usando PD ya descargada: $zipfile"
         return abspath(zipfile)
     end
 
     @info "Descargando PD para $(Date(fecha))"
     response = get_doc_id(fecha)
-    candidatos = filter(d -> !isempty(d["adjuntos"]) && d["adjuntos"][1][:id] == zipfile, response)
+    candidatos = filter(d -> !isempty(d["adjuntos"]) && d["adjuntos"][1][:id] == zipname, response)
     if isempty(candidatos)
-        error("CAMMESA no tiene publicada la PD $zipfile para $(Date(fecha))")
+        error("CAMMESA no tiene publicada la PD $zipname para $(Date(fecha))")
     end
-    return download_zip_file(candidatos[1])
+    return download_zip_file(candidatos[1], cache_dir)
 end
 
 
@@ -104,13 +147,13 @@ function parse_programacion(zipfile::AbstractString)
 end
 
 """
-    get_programacion(fecha::DateTime)
+    get_programacion_diaria(fecha::DateTime; cache_dir=PD_CACHE)
 
-Devuelve la programacion diaria de CAMMESA con la fecha dada
+Devuelve la programacion diaria de CAMMESA con la fecha dada. El ZIP queda en
+`cache_dir` (por defecto `test/output/pd_cache/`) y se reutiliza en las corridas siguientes.
 """
-function get_programacion_diaria(fecha::DateTime)
-    filename = download_programacion(fecha)
-    data = parse_programacion(filename)    
-    # rm(filename)
+function get_programacion_diaria(fecha::DateTime; cache_dir::AbstractString=PD_CACHE)
+    filename = download_programacion(fecha; cache_dir=cache_dir)
+    data = parse_programacion(filename)
     return data
 end
