@@ -800,6 +800,14 @@
         "PSSE": [["LII", 5202, 5273, "1 "]],
         "PD": [["BVISTA 1", "BRUGNE 1"]]
     },
+    "NEA_BELLA_VISTA_GOYA": {
+        "PSSE": [["LII", 5202, 5216, "1 "]],
+        "PD": [["BVISTA 1", " GOYA  1"]]
+    },
+    "NEA_SANTA_CATALINA_BRUGNE": {
+        "PSSE": [["LII", 5238, 5273, "1 "]],
+        "PD": [["S.CATA 1","BRUGNE 1"]]
+    },
     "NEA_RINCON_ITUZAINGO": {
         "PSSE": [["LII", 5250, 5294, "2 "]],
         "PD": [["RINCON 1", "ITUZAI 1"]]

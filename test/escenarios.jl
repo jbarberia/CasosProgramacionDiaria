@@ -17,8 +17,8 @@
         end
     
 
-        set_voltage_bounds!(data)
         map_generators_to_case!(data, prog)
+        set_voltage_bounds!(data)
         map_flows_to_case!(data, prog)
         map_bounds_to_case!(data, prog)
         map_summary_to_case!(data, prog)

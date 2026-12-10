@@ -28,7 +28,10 @@ function set_voltage_bounds!(data::Dict{String, Any})
         end
     end
 
+    # Solo generadores en servicio: una máquina apagada (p.ej. en 0,4 kV aguas abajo de Goya)
+    # fijaba un piso de 0,90 que limitaba la carga de toda la cadena radial.
     for (i, gen) in data["gen"]
+        gen["gen_status"] == 0 && continue
         gen_bus = gen["gen_bus"]
         data["bus"][string(gen_bus)]["vmax"] = 1.10
         data["bus"][string(gen_bus)]["vmin"] = 0.90

@@ -3,8 +3,8 @@ using XLSX
 
 ""
 function prepare_case!(data, prog)
-    set_voltage_bounds!(data)
     map_generators_to_case!(data, prog)
+    set_voltage_bounds!(data)   # después del mapeo: solo las máquinas que quedan en servicio
     map_flows_to_case!(data, prog)
     map_bounds_to_case!(data, prog)
     map_summary_to_case!(data, prog)

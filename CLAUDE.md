@@ -92,6 +92,7 @@ La carpeta `scratchpad/` en la raíz del repo está ignorada por git (`scratchpa
 
   Si hace falta otro dato del caso, conviene agregarlo en el paquete y no fijarlo en el código. El paquete es del usuario: `C:\Users\User\Documents\GitHub\PSSE2PowerModels`. Cuando lo publica, se actualiza con `Pkg.update("PSSE2PowerModels")`.
 - **`set_start_values!`:** fija el rango de los shunts con `mode == 0`.
+- **`set_voltage_bounds!` corre después de `map_generators_to_case!`** (en `prepare_case!`) y solo da 0,90–1,10 a las barras con generadores en servicio. Si corre antes, las máquinas que la PD apaga dejan un piso de 0,90 que limita la carga de las cadenas radiales; así pasaba en Goya.
 - **Penalidades del objetivo:** tienen que ser convexas y suaves, porque si no Ipopt regulariza el Hessiano en cada iteración y converge mal.
   - El movimiento de taps y shunts en la corrección de tensión usa pseudo-Huber (`_penalidad_movimiento`). Antes usaba `dt²/(dt²+ε²)`, que no es convexa.
   - Las bandas usan `softplus`.
@@ -120,6 +121,7 @@ La carpeta `scratchpad/` en la raíz del repo está ignorada por git (`scratchpa
 - **Bypass en Ezeiza (GBA 500 kV).** Abasto, Ezeiza y Rodríguez tienen dos circuitos por tramo. En operación normal, un circuito Abasto–Ezeiza y uno Ezeiza–Rodríguez se unen por un bypass en Ezeiza y forman Abasto–Rodríguez directo.
   - En el caso es la barra 3003 (punto de bypass): `LII 3002 3003 "A "` + `LII 3003 3004 "B "`, con `LII 3000 3004 "B "` fuera de servicio.
   - La PD mide EZEIZA–RODRIG en el extremo Rodríguez, así que incluye la línea A y el tramo 3003–3004 B: EZ-ROD ≈ A + ABASTO–RODRIG. No es doble conteo.
+- **Goya / Bella Vista (NEA).** Están al final de la cadena radial de 132 kV S.Catalina → Brugne → Bella Vista → Goya, con x total ≈ 0,29 pu. El caso no sostiene la tensión con la carga de la PD: si se fuerzan las cargas de Goya a ese nivel, el estimador da infactible aun con vmin 0,80. Pendiente revisar en el caso la compensación, los taps de los T3 de Goya (5216-5507-5650) o algún refuerzo.
 - **Cañada Honda (CUY, barra 7532 a 33 kV)** es radial desde San Juan 132 kV y tiene generación solar chica (HON1FV, HON4FV). La LO 7532 tiene un tope de 30 MW en `limites.json`, pero de la misma barra cuelgan los alimentadores radiales 7541 y 7542.
 - **Valle con el caso de pico:** en horas de valle el caso de pico trae reactivo capacitivo de sobra. Con factor de potencia fijo, el estimador infla la demanda de GBA para absorberlo; en 2026-03-27 03h fueron unos 1100 MW de más, entrando por Rodríguez 500/220. Se resolvió con el caso de valle `inv26va`: 4208 MW contra 4054 de la PD. Dejar libres los shunts en el estimador también lo corregía (ver abajo).
 
