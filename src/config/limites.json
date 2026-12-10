@@ -1,6 +1,6 @@
 {
     "owners": {
-        "_nota": "Criterios por owner de PSSE. cargas_fijas y cargas_no_negativas usan el owner de la carga (set_load_bounds!): las fijas quedan en su valor base (servicios auxiliares) y las no negativas no bajan de 0. hidro usa el owner de la barra del generador (map_generators_to_case!).",
+        "_nota": "Criterios por owner de PSSE. cargas_fijas y cargas_no_negativas usan el owner de la carga (set_load_bounds!): las fijas quedan en su valor base (servicios auxiliares) y las no negativas no bajan de 0, o de su valor base si es negativo. hidro usa el owner de la barra del generador (map_generators_to_case!).",
         "cargas_fijas": [3, 4, 5, 6, 7, 8, 9, 12, 14],
         "cargas_no_negativas": [1, 2, 901],
         "hidro": [6, 901]
@@ -172,6 +172,12 @@
         "source_id": ["LO", 1264, "1 "],
         "pd_min": 0.00,
         "pd_max": 0.30
+    },
+    "NOA_DEMANDA_SOL_DE_JULIO": {
+        "component": "load",
+        "source_id": ["LO", 8824, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 0.05
     },
     "NOA_DEMANDA_METAN": {
         "component": "load",
@@ -365,6 +371,12 @@
         "pd_min": 0.00,
         "pd_max": 0.60
     },
+    "NEA_DEMANDA_BELLA_VISTA": {
+        "component": "load",
+        "source_id": ["LO", 5527, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 0.45
+    },
     "NEA_DEMANDA_CASTELLI": {
         "component": "load",
         "source_id": ["LO", 5546, "1 "],
@@ -557,11 +569,23 @@
         "pd_min": 0.00,
         "pd_max": 0.30
     },
+    "NEA_DEMANDA_S.CATALINA_TIPOITI": {
+        "component": "load",
+        "source_id": ["LO", 5511, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 0.05
+    },
     "NEA_DEMANDA_BRUGNE": {
         "component": "load",
         "source_id": ["LO", 5573, "1 "],
         "pd_min": 0.00,
         "pd_max": 0.30
+    },
+    "GBA_DEMANDA_LAS_HERAS": {
+        "component": "load",
+        "source_id": ["LO", 2536, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 0.09
     },
     "GBA_DEMANDA_PA_NOVAK": {
         "component": "load",
@@ -640,6 +664,13 @@
         "source_id": ["LO", 3751, "1 "],
         "pd_min": 0.00,
         "pd_max": 0.80
+    },
+    "GBA_DEMANDA_OROVERDE_13": {
+        "component": "load",
+        "source_id": ["LO", 3819, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 0.80,
+        "_nota": "base 2026 modela trafos"
     },
     "GBA_DEMANDA_OROVERDE_MT": {
         "component": "load",
@@ -993,6 +1024,12 @@
     "GBA_DEMANDA_AUSTRIA": {
         "component": "load",
         "source_id": ["LO", 3213, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 1.60
+    },
+    "GBA_DEMANDA_AUSTRIA_ALTERNATIVA": {
+        "component": "load",
+        "source_id": ["LO", 3212, "3 "],
         "pd_min": 0.00,
         "pd_max": 1.60
     },
@@ -1674,6 +1711,54 @@
         "pd_min": 0.00,
         "pd_max": 0.30
     },
+    "LITORAL_DEMANDA_BRIGADIER_LOPEZ": {
+        "component": "load",
+        "source_id": ["LO", 4198, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 0.15  
+    },
+    "LITORAL_DEMANDA_ECHESORTU": {
+        "component": "load",
+        "source_id": ["LO", 4338, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 0.80  
+    },
+    "LITORAL_DEMANDA_GERDAU_SIPAR": {
+        "component": "load",
+        "source_id": ["LO", 4112, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 1.10  
+    },
+    "LITORAL_DEMANDA_PARANA_SUR": {
+        "component": "load",
+        "source_id": ["LO", 4258, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 1.10  
+    },
+    "LITORAL_DEMANDA_ROLDAN": {
+        "component": "load",
+        "source_id": ["LO", 4283, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 0.30  
+    },
+    "LITORAL_DEMANDA_FUNES": {
+        "component": "load",
+        "source_id": ["LO", 4287, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 0.15  
+    },
+    "LITORAL_DEMANDA_GODOY_1": {
+        "component": "load",
+        "source_id": ["LO", 4331, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 0.30  
+    },
+    "LITORAL_DEMANDA_GODOY_2": {
+        "component": "load",
+        "source_id": ["LO", 4332, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 0.30  
+    },
     "LITORAL_DEMANDA_SAN_JAVIER": {
         "component": "load",
         "source_id": ["LO", 4298, "1 "],
@@ -1703,6 +1788,18 @@
         "source_id": ["LO", 4211, "1 "],
         "pd_min": 0.00,
         "pd_max": 0.30  
+    },
+    "PBA_DEMANDA_3_LOMAS": {
+        "component": "load",
+        "source_id": ["LO", 2504, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 0.15
+    },
+    "PBA_DEMANDA_SALLIQUELO": {
+        "component": "load",
+        "source_id": ["LO", 2530, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 0.15
     },
     "PBA_DEMANDA_CCASARES": {
         "component": "load",
@@ -1942,6 +2039,42 @@
     "CUYO_DEMANDA_SJUAFV01": {
         "component": "load",
         "source_id": ["LO", 7620, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 0.75
+    },
+    "CUYO_DEMANDA_SAN_JUAN": {
+        "component": "load",
+        "source_id": ["LO", 7502, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 1.65
+    },
+    "CUYO_DEMANDA_SAN_JUAN_132": {
+        "component": "load",
+        "source_id": ["LO", 7244, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 0.25
+    },
+    "CENTRO_VILLA_MARIA_NORTE": {
+        "component": "load",
+        "source_id": ["LO", 6295, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 0.50
+    },
+    "CENTRO_NORTE": {
+        "component": "load",
+        "source_id": ["LO", 6214, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 1.05
+    },
+    "CENTRO_MONTECRISTO": {
+        "component": "load",
+        "source_id": ["LO", 6251, "1 "],
+        "pd_min": 0.00,
+        "pd_max": 0.50
+    },
+    "CENTRO_DEMANDA_SUR": {
+        "component": "load",
+        "source_id": ["LO", 6221, "1 "],
         "pd_min": 0.00,
         "pd_max": 0.75
     },

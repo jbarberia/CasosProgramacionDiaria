@@ -62,16 +62,15 @@ function build_state_estimation(pm::AbstractPowerModel)
         end
     end
     
-    # objetivos
-    objective_1 = objective_measurement_quadratic_loss(pm)    
-    objective_2 = objective_area_quadratic_loss(pm)
-    penalty_1 = objective_transformer_GBA(pm)
+    # objetivo: mínimos cuadrados ponderados + penalización de carga de trafos de GBA.
+    # Se divide por la cantidad de mediciones: el óptimo es el mismo, pero la tolerancia
+    # absoluta de Ipopt (`tol`) queda relativa al tamaño del problema. Sin esto J vale
+    # 1000-2000 y Ipopt gasta más de 100 iteraciones bajando la infactibilidad dual con el
+    # objetivo ya a menos de 0.1 % del final. `measurement_report` informa J sin escalar.
+    pesos = get_configuration_data()["pesos"]
+    J_wls = objective_wls(pm)
+    penalidad_gba = objective_transformer_GBA(pm)
+    n_mediciones = max(length(ref(pm, :measurements)), 1)
 
-    JuMP.@objective(
-        pm.model, 
-        Min,
-        objective_1 +
-        objective_2 +
-        + 1e-1 * penalty_1         
-    )
+    JuMP.@objective(pm.model, Min, (J_wls + pesos["penalidad_trafos_gba"] * penalidad_gba) / n_mediciones)
 end

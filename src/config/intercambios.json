@@ -152,6 +152,10 @@
         "PSSE":[["LII", 3000, 3004, "A "]],
         "PD":[["EZEIZA 5", "RODRIG 5"]]
     },
+    "GBA_HENDERSON_EZEIZA": {
+        "PSSE":[["LII", 2006, 3000, "A "]],
+        "PD":[[" HEND2 5", "EZEIZA 5"]]
+    },
     "GBA_V.DE_MAYO_EZEIZA": {
         "PSSE":[["LII", 2020, 3000, "2 "]],
         "PD":[["25 MAY 5", "EZEIZA 5"]]
@@ -222,7 +226,7 @@
     },
     "PBA_LAS_ARMAS_DOLORES": {
         "PSSE": [["LII", 2236, 2256, "1 "]],
-        "PD": [[" ARMAS 1", " DOLOR 1"]]
+        "PD": [[" DOLOR 1", " ARMAS 1"]]
     },
     "PBA_AZUL_FLORES": {
         "PSSE": [["LII", 2204, 2265, "1 "]],
@@ -363,7 +367,7 @@
     },
     "PBA_BAHIA_BLANCA_PUNTA_ALTA": {
         "PSSE": [["LII", 2206, 2322, "1 "]],
-        "PD": [["P.ALTA 1", "BLANC2 1"]]
+        "PD": [["BLANC2 1", "P.ALTA 1"]]
     },
     "PBA_PIEDRABUENA_PUNTA_ALTA": {
         "PSSE": [["LII", 2312, 2322, "1 "]],
@@ -599,7 +603,7 @@
         "PD": [["CAMPA3 1", "ZARAT1 1"]]
     },
     "PBA_FLORES_ROSAS": {
-        "PSSE": [["LII", 2262, 2265, "1 "]],
+        "PSSE": [["LII", 2260, 2261, "1 "]],
         "PD": [["FLORE2 1", " ROSAS 1"]]
     },
     "PBA_FLORES_SALADILLO": {
@@ -1096,7 +1100,7 @@
     },
     "NOA_M.QUEMADO_COBOS": {
         "PSSE": [["LII", 8007, 8009, "1 "]],
-        "PD": [["MQUEMA 5", "COBOS  5"]]
+        "PD": [["COBOS  5", "MQUEMA 5"]]
     },
     "PAT_FUTALEUFU_P.MADRYN": {
         "PSSE": [

@@ -9,11 +9,15 @@ function prepare_case!(data, prog)
     map_bounds_to_case!(data, prog)
     map_summary_to_case!(data, prog)
     set_load_bounds!(data)
+    build_measurements!(data)
 end
 
 
-""
-function test_solution(data, results)
+"""
+Verifica la solución final (tras la corrección de tensión).
+Ipopt relaja las cotas en ~1e-8 (`bound_relax_factor`), por eso se compara con tolerancia.
+"""
+function test_solution(data, results; tol=1e-6)
     # verify if is solved
     @test results["termination_status"] in (LOCALLY_SOLVED, OPTIMAL)
     @test results["primal_status"] == FEASIBLE_POINT
@@ -23,15 +27,15 @@ function test_solution(data, results)
     
     for (i, sol_bus) in solution["bus"]
         vm = sol_bus["vm"]
-        @test vm <= data["bus"][i]["vmax"] 
-        @test vm >= data["bus"][i]["vmin"] 
+        @test vm <= data["bus"][i]["vmax"] + tol
+        @test vm >= data["bus"][i]["vmin"] - tol
     end
     
     for (i, sol_gen) in solution["gen"]        
         pg = sol_gen["pg"]
         qg = sol_gen["qg"]
-        @test pg <= data["gen"][i]["pmax"] 
-        @test pg >= data["gen"][i]["pmin"]
+        @test pg <= data["gen"][i]["pmax"] + tol
+        @test pg >= data["gen"][i]["pmin"] - tol
 
         if haskey(data["gen"][i], "pg_des")
             pg_des = data["gen"][i]["pg_des"]

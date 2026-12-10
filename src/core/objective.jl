@@ -15,67 +15,53 @@ end
 
 
 """
-Objetivo que penaliza desvios sin peso
-"""
-function objective_measurement_quadratic_loss(pm::_PM.AbstractPowerModel, nw=nw_id_default)
-    loss = 0
-    measures = 0
+    objective_wls(pm)
 
-    # generators
+Mínimos cuadrados ponderados: `J = Σ ((z - h(x)) / σ)²` sobre `ref(pm, :measurements)`
+(armadas con `build_measurements!`). `h(x)` es la suma de `pg` de los generadores, de `p`
+en los arcos del intercambio, `pd` de la carga (pseudo-medición) o la suma de `pd` de las
+cargas de las áreas de la región.
+"""
+function objective_wls(pm::_PM.AbstractPowerModel, nw=nw_id_default)
+    J = 0.0
+
     pg = var(pm, nw, :pg)
-    for (i, gen) in ref(pm, nw, :gen)
-        if haskey(gen, "pg_des")
-            pg_des = gen["pg_des"]
-            loss += (pg[i] - pg_des)^2
-            measures += 1
-        end
-    end
-
-    # interchanges
     p = var(pm, nw, :p)
-    arcs = Set(p.axes[1])
-    for (i, flow) in ref(pm, nw, :flows)
-        # Las ramas fuera de servicio no están en `arcs`. Si quedan ramas en servicio
-        # (p.ej. transformadores en paralelo) éstas llevan todo el intercambio.
-        indices = filter(idx -> idx in arcs, flow["branches"])
-        if isempty(indices)
-            @warn "intercambio $(flow["name"]) omitido: todas sus ramas están fuera de servicio"
-            continue
-        end
-        p_meas = sum(p[idx] for idx in indices)
-        p_des = flow["p_des"]
-        loss += (p_meas - p_des)^2
-        measures += 1
-    end
-
-    return measures > 0 ? loss / measures : 0.0
-end
-
-
-"""
-Totales por area
-"""
-function objective_area_quadratic_loss(pm::_PM.AbstractPowerModel, nw=nw_id_default)
-    n = 0
-    loss = 0.0
-
     pd = var(pm, nw, :pd)
+    gen_ids = Set(ids(pm, nw, :gen))
+    arcs = Set(p.axes[1])
     area_load = ref(pm, nw, :area_load)
-    
-    area_totals = ref(pm, nw, :area_totals)
-    for (i, area_total) in area_totals
-        subtotal = 0.0
-        for area in area_total["areas"]
-            for index in get(area_load, area, [])
-                subtotal += pd[index]
-            end
-        end
+    load_ids = Set(ids(pm, nw, :load))
 
-        loss += (subtotal - area_total["pd"])^2
-        n += 1
+    for (_, m) in ref(pm, nw, :measurements)
+        if m["tipo"] in ("generacion", "pseudo_generacion")
+            indices = [g for g in m["componentes"] if g in gen_ids]
+            isempty(indices) && continue
+            h = sum(pg[g] for g in indices)
+        elseif m["tipo"] == "intercambio"
+            # Las ramas fuera de servicio no están en `arcs`. Si quedan ramas en servicio
+            # (p.ej. transformadores en paralelo) éstas llevan todo el intercambio.
+            indices = [a for a in m["componentes"] if a in arcs]
+            if isempty(indices)
+                @warn "intercambio $(m["nombre"]) omitido: todas sus ramas están fuera de servicio"
+                continue
+            end
+            h = sum(p[a] for a in indices)
+        elseif m["tipo"] == "pseudo_carga"
+            l = m["componentes"][1]
+            l in load_ids || continue
+            h = pd[l]
+        elseif m["tipo"] == "demanda_region"
+            indices = [l for area in m["componentes"] for l in get(area_load, area, [])]
+            isempty(indices) && continue
+            h = sum(pd[l] for l in indices)
+        else
+            error("tipo de medición desconocido: $(m["tipo"])")
+        end
+        J += ((m["z"] - h) / m["sigma"])^2
     end
 
-    return n > 0 ? loss / n : 0.0
+    return J
 end
 
 

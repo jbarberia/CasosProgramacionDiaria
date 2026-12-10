@@ -18,6 +18,7 @@ module CasosProgramacionDiaria
     include("util/web_downloader.jl")
     include("util/component_mapper.jl")
     include("util/utils.jl")
+    include("util/measurements.jl")
     
     include("core/ref.jl")
     include("core/variable.jl")
@@ -46,6 +47,8 @@ module CasosProgramacionDiaria
     export map_flows_to_case!
     export map_bounds_to_case!
     export map_summary_to_case!
+    export build_measurements!
+    export measurement_report
 
     export run_state_estimation
     export run_voltage_correction

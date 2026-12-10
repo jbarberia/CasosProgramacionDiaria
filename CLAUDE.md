@@ -16,7 +16,7 @@ Idioma del repo: español. Código, comentarios, commits y respuestas van en esp
 - **PSSE instalado localmente.** `psspy` se usa a través de PSSE2PowerModels.
   - Un proceso de Julia **no puede tener dos casos de PSSE abiertos**. Cada caso necesita su propio proceso.
   - En cambio, varios procesos en paralelo sí funcionan, y es la forma rápida de correr varias fechas.
-- **Ipopt con `nlp_scaling_method => "none"`.** Evita el error de OpenBLAS (entorno de 32 bits en una máquina de 64 bits). Ver README.
+- **Ipopt con el escalado por defecto.** Con PSSE de 64 bits ya no hace falta `nlp_scaling_method => "none"`, que evitaba el error de OpenBLAS en el entorno de 32 bits. Quitarlo bajó mucho las iteraciones del estimador.
 - **Ipopt deja bloqueado su `output_file` hasta que corre el GC.** Hay que llamar a `GC.gc()` antes de leer o mover el log. Si no, dos corridas que comparten carpeta chocan (`INVALID_OPTION` o `Permission denied`).
 - **API pública de CAMMESA** (`src/util/web_downloader.jl`). Corre en OpenShift y a veces se queda sin pods: responde 503 "Application is not available" a cualquier consulta, durante entre uno y varios minutos.
   - `_get_cammesa` reintenta con esperas de 5 a 90 s, unos 3 minutos en total.
@@ -34,7 +34,7 @@ Idioma del repo: español. Código, comentarios, commits y respuestas van en esp
 | `src/form/` | Formulaciones `acp` y `apo`. |
 | `src/prob/state_estimation.jl` | `run_state_estimation` / `build_state_estimation`. |
 | `src/prob/voltage_correction.jl` | `run_voltage_correction`. |
-| `src/cases/inv26pi.sav` | Caso base. Hoy se usa el pico de invierno para todas las fechas y horas. En `otros/` hay escenarios que no se usan. |
+| `src/cases/inv26pi.sav`, `inv26va.sav` | Casos base: `get_base_case` usa el de valle (`va`, 0 a 6 h) o el de pico (`pi`, resto) del año. En `otros/` hay escenarios que no se usan. |
 | `src/config/*.json` | Mapeo manual PD → caso (ver abajo). |
 | `test/` | Tests por fecha. |
 
@@ -103,10 +103,10 @@ La carpeta `scratchpad/` en la raíz del repo está ignorada por git (`scratchpa
   - importaciones IMACT* sin mapear;
   - varios cientos de MW por hora de térmicas, eólicas y solares sin mapear;
   - algunos `pmax` del .sav son menores que la PD (ELBIEO, LREYHB, SJMTEO).
-- **Caso base único (pico de invierno):** en horas de valle el caso trae reactivo capacitivo de sobra. Con factor de potencia fijo, el estimador infla la demanda de GBA para absorberlo; en 2026-03-27 03h fueron unos 1100 MW de más, entrando por Rodríguez 500/220. Dejar libres los shunts (conmutables y capacitores fijos) en el estimador lo corrige (ver abajo).
+- **Valle con el caso de pico:** en horas de valle el caso de pico trae reactivo capacitivo de sobra. Con factor de potencia fijo, el estimador infla la demanda de GBA para absorberlo; en 2026-03-27 03h fueron unos 1100 MW de más, entrando por Rodríguez 500/220. Se resolvió con el caso de valle `inv26va`: 4208 MW contra 4054 de la PD. Dejar libres los shunts en el estimador también lo corregía (ver abajo).
 
 ## Objetivo actual: rama `WLS`
-`main` tiene el estimador original: objetivo cuadrático por medición y por área, más penalidad softplus en los trafos de GBA.
+`main` tiene el estimador original: objetivo cuadrático por medición y por área, más penalidad softplus en los trafos de GBA. El estado de `WLS` y sus pendientes están resumidos en `scratchpad/scratchpad.md`.
 
 El objetivo es la rama **`WLS`** (creada desde `main`), que implementa el estimador de estado por mínimos cuadrados ponderados: `J = Σ((z−h)/σ)²`, con los pesos (σ) en configuración. Se arma desde `main`, trayendo de a poco lo que funcionó en las ramas de prueba.
 

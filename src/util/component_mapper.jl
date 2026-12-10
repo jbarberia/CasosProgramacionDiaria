@@ -23,6 +23,7 @@ function get_configuration_data()
         "balance",
         "intercambios",
         "limites",
+        "pesos",
     ]
 
     config_data = Dict{String, Any}()
@@ -66,12 +67,12 @@ function get_base_case(fecha::DateTime)
 
     casos_base = Dict(
         "verano" => Dict(
-            "valle" => "$(root)/$(basename)pi.sav",
+            "valle" => "$(root)/$(basename)va.sav",
             "resto" => "$(root)/$(basename)pi.sav",
             "pico"  => "$(root)/$(basename)pi.sav",
         ),    
         "invierno" => Dict(
-            "valle" => "$(root)/$(basename)pi.sav",
+            "valle" => "$(root)/$(basename)va.sav",
             "resto" => "$(root)/$(basename)pi.sav",
             "pico"  => "$(root)/$(basename)pi.sav",
         ),
@@ -480,6 +481,7 @@ function map_summary_to_case!(data, programacion)
             continue
         end
         data["area_totals"][string(i)] = Dict(
+            "nombre" => string(row["RGE"]),
             "areas" => areas,
             "pd" => row[hora_str] / baseMVA
         )

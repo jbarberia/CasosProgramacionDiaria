@@ -89,20 +89,6 @@ function set_load_bounds!(data::Dict{String, Any})
     for (i, load) in data["load"]
         haskey(load, "pd_min") && continue
 
-        # Demandas de Aluar fijas
-        aluar_source_id = [
-            ["LO", 268, "1 "],
-            ["LO", 269, "1 "],
-            ["LO", 217, "1 "],
-            ["LO", 193, "1 "],
-        ]
-        if load["source_id"] in aluar_source_id
-            load["pd_min"] = load["pd"]
-            load["pd_max"] = load["pd"]
-            load["qd_min"] = load["qd"]
-            load["qd_max"] = load["qd"]
-        end
-        
         # Servicios auxiliares fijos
         if get(load, "load_owner", 0) in owners["cargas_fijas"]
             load["pd_min"] = load["pd"]
@@ -111,9 +97,10 @@ function set_load_bounds!(data::Dict{String, Any})
             load["qd_max"] = load["qd"]
         end
 
-        # Demanda residencial positiva
+        # Demanda residencial / industrial: no baja de 0 (o de su valor base si es negativa,
+        # p.ej. generación modelada como carga)
         if get(load, "load_owner", 0) in owners["cargas_no_negativas"]
-            load["pd_min"] = 0
+            load["pd_min"] = min(0.0, load["pd"])
         end
     end
 end
