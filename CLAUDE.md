@@ -16,7 +16,7 @@ Idioma del repo: español. Código, comentarios, commits y respuestas van en esp
 - **PSSE instalado localmente.** `psspy` se usa a través de PSSE2PowerModels.
   - Un proceso de Julia **no puede tener dos casos de PSSE abiertos**. Cada caso necesita su propio proceso.
   - En cambio, varios procesos en paralelo sí funcionan, y es la forma rápida de correr varias fechas.
-- **Ipopt con `nlp_scaling_method => "none"`.** Evita el error de OpenBLAS (entorno de 32 bits en una máquina de 64 bits). Ver README.
+- **Ipopt con el escalado por defecto.** Con PSSE de 64 bits ya no hace falta `nlp_scaling_method => "none"`, que evitaba el error de OpenBLAS en el entorno de 32 bits. Quitarlo bajó mucho las iteraciones del estimador.
 - **Ipopt deja bloqueado su `output_file` hasta que corre el GC.** Hay que llamar a `GC.gc()` antes de leer o mover el log. Si no, dos corridas que comparten carpeta chocan (`INVALID_OPTION` o `Permission denied`).
 - **API pública de CAMMESA** (`src/util/web_downloader.jl`). Corre en OpenShift y a veces se queda sin pods: responde 503 "Application is not available" a cualquier consulta, durante entre uno y varios minutos.
   - `_get_cammesa` reintenta con esperas de 5 a 90 s, unos 3 minutos en total.
@@ -34,7 +34,7 @@ Idioma del repo: español. Código, comentarios, commits y respuestas van en esp
 | `src/form/` | Formulaciones `acp` y `apo`. |
 | `src/prob/state_estimation.jl` | `run_state_estimation` / `build_state_estimation`. |
 | `src/prob/voltage_correction.jl` | `run_voltage_correction`. |
-| `src/cases/inv26pi.sav` | Caso base. Hoy se usa el pico de invierno para todas las fechas y horas. En `otros/` hay escenarios que no se usan. |
+| `src/cases/inv26pi.sav`, `inv26va.sav` | Casos base: `get_base_case` usa el de valle (`va`, 0 a 6 h) o el de pico (`pi`, resto) del año. En `otros/` hay escenarios que no se usan. |
 | `src/config/*.json` | Mapeo manual PD → caso (ver abajo). |
 | `test/` | Tests por fecha. |
 
@@ -46,6 +46,9 @@ Idioma del repo: español. Código, comentarios, commits y respuestas van en esp
 - `limites.json`: límites por componente identificados por `source_id`. Tiene precedencia sobre `set_load_bounds!`. Claves especiales:
   - `fp_libre`: carga con factor de potencia libre;
   - `grupo_balance`: traslado de generación entre barras mediante cargas ficticias.
+- `flujo_monitoreado.json`: ramas con límite térmico en el estimador (`p² + q² ≤ rate_a²`, con `rate_a` = RATEA del caso), agrupadas: cada grupo lista los `source_id` completos (en los T3, con el número de devanado al final). Lo aplica `set_branch_limits!`. Hoy tiene un grupo, `TRAFOS_220KV_GBA`: el devanado 1 (220 kV) de los 35 T3 220/132 kV de GBA.
+- `pesos.json`: σ de las mediciones y pseudo-mediciones del estimador WLS.
+- Los criterios por owner de PSSE están fijos en el código, porque no cambian con el caso: `CARGAS_FIJAS` y `CARGAS_NO_NEGATIVAS` en `utils.jl`, `OWNERS_HIDRO` en `component_mapper.jl`.
 
 ## Cómo se corre
 - **El usuario corre los tests desde su REPL de Julia en VS Code:** `cd("test"); include("runtests.jl")`.
@@ -59,11 +62,13 @@ Idioma del repo: español. Código, comentarios, commits y respuestas van en esp
   Todo `test/output/` está ignorado por git.
 - **Para correr varias fechas, un proceso por fecha en paralelo:** `julia --project=<repo> <script> <args>`.
 - **Las corridas propias de Claude no escriben en `test/output/`.** Así no pisan ni bloquean los archivos de una corrida que el usuario tenga en curso en su REPL.
+- **`export_case` guarda `previo.sav` en el directorio de trabajo.** Los procesos lanzados en paralelo deben correr con su carpeta de salida como directorio de trabajo, para no dejar ni pisar ese archivo en la raíz del repo.
 - **Nunca matar todos los `julia.exe`:** uno es el REPL del usuario. Detener solo los procesos lanzados por Claude.
 
 ### Guardar corridas para comparar (`scratchpad/`)
-La carpeta `scratchpad/` en la raíz del repo está ignorada por git (`scratchpad/*` en `.gitignore`). Guarda las corridas que se quieren comparar más adelante:
+La carpeta `scratchpad/` en la raíz del repo está ignorada por git (`scratchpad/` en `.gitignore`). Guarda las corridas que se quieren comparar más adelante:
 
+- **`scratchpad/scratchpad.md` es el índice:** una fila por prueba con fecha, rama, commit y una línea de resumen. Se actualiza al crear cada `testN/`.
 - **Una subcarpeta por prueba:** `scratchpad/test1/`, `scratchpad/test2/`, …
   - Al terminar una corrida, mover ahí el contenido de `test/output/`.
   - Las corridas de Claude pueden escribir directamente en su subcarpeta.
@@ -81,11 +86,16 @@ La carpeta `scratchpad/` en la raíz del repo está ignorada por git (`scratchpa
   - bus: `area`, `zone`, `owner`, `base_kv`;
   - load: `load_owner`, `scalable`;
   - gen: sin owner ni nombre;
-  - T3: sin `rate_a`;
+  - branch: `rate_a` (RATEA / SBASE; 0 si el caso no tiene RATEA), `tm_min`/`tm_max` (RMIN/RMAX);
+  - `angmin`/`angmax` = `shift` ± 30°: el límite angular se aplica al ángulo sobre la impedancia. Con ±30° fijo, un trafo con desfasaje de 30° (grupo de conexión) quedaba sin margen y no podía pasar potencia; así pasaba con TR 1521–1522, el de la solar VICTFV;
   - shunts conmutables: `bs_min`/`bs_max` (BSWMIN/BSWMAX) y `mode`.
 
-  Si hace falta otro dato del caso, conviene agregarlo en el paquete y no fijarlo en el código.
+  Si hace falta otro dato del caso, conviene agregarlo en el paquete y no fijarlo en el código. El paquete es del usuario: `C:\Users\User\Documents\GitHub\PSSE2PowerModels`. Cuando lo publica, se actualiza con `Pkg.update("PSSE2PowerModels")`.
 - **`set_start_values!`:** fija el rango de los shunts con `mode == 0`.
+- **`set_voltage_bounds!` corre después de `map_generators_to_case!`** (en `prepare_case!`) y solo da 0,90–1,10 a las barras con generadores en servicio. Si corre antes, las máquinas que la PD apaga dejan un piso de 0,90 que limita la carga de las cadenas radiales; así pasaba en Goya.
+- **Penalidades del objetivo:** tienen que ser convexas y suaves, porque si no Ipopt regulariza el Hessiano en cada iteración y converge mal.
+  - El movimiento de taps y shunts en la corrección de tensión usa pseudo-Huber (`_penalidad_movimiento`). Antes usaba `dt²/(dt²+ε²)`, que no es convexa.
+  - Las bandas usan `softplus`.
 
 ## Datos de dominio (dados por el usuario)
 - **Rangos especiales en `limites.json`:**
@@ -101,12 +111,24 @@ La carpeta `scratchpad/` en la raíz del repo está ignorada por git (`scratchpa
   - importaciones IMACT* sin mapear;
   - varios cientos de MW por hora de térmicas, eólicas y solares sin mapear;
   - algunos `pmax` del .sav son menores que la PD (ELBIEO, LREYHB, SJMTEO).
-- **Caso base único (pico de invierno):** en horas de valle el caso trae reactivo capacitivo de sobra. Con factor de potencia fijo, el estimador infla la demanda de GBA para absorberlo; en 2026-03-27 03h fueron unos 1100 MW de más, entrando por Rodríguez 500/220. Dejar libres los shunts (conmutables y capacitores fijos) en el estimador lo corrige (ver abajo).
+- **La PD usa una red reducida en San Juan (CUY).**
+  - S.JUAN 1 concentra casi toda la demanda de la provincia: en 2026-02-04 14h fueron ~600 MW netos.
+  - P.RIEL 1 y ULLUM 1 concentran generación (−261 y −112 MW).
+  - Los vínculos de la PD entre esos nodos no son flujos de las líneas físicas del caso, así que los corredores internos de San Juan dan residuos sistemáticos.
+  - Para ver si un nodo de la PD es equivalente, calcular el balance de nodos de la PD (`scratchpad/analisis-chonda/balance_pd.jl`).
+  - Los signos de la PD están bien: invertir un corredor rompe el balance del nodo vecino.
+  - Es probable que otros corredores con residuo sistemático sean del mismo tipo: Villa Lía–T.Areco, Acindar.
+- **Bypass en Ezeiza (GBA 500 kV).** Abasto, Ezeiza y Rodríguez tienen dos circuitos por tramo. En operación normal, un circuito Abasto–Ezeiza y uno Ezeiza–Rodríguez se unen por un bypass en Ezeiza y forman Abasto–Rodríguez directo.
+  - En el caso es la barra 3003 (punto de bypass): `LII 3002 3003 "A "` + `LII 3003 3004 "B "`, con `LII 3000 3004 "B "` fuera de servicio.
+  - La PD mide EZEIZA–RODRIG en el extremo Rodríguez, así que incluye la línea A y el tramo 3003–3004 B: EZ-ROD ≈ A + ABASTO–RODRIG. No es doble conteo.
+- **Goya / Bella Vista (NEA).** Están al final de la cadena radial de 132 kV S.Catalina → Brugne → Bella Vista → Goya, con x total ≈ 0,29 pu. El caso no sostiene la tensión con la carga de la PD: si se fuerzan las cargas de Goya a ese nivel, el estimador da infactible aun con vmin 0,80. Pendiente revisar en el caso la compensación, los taps de los T3 de Goya (5216-5507-5650) o algún refuerzo.
+- **Cañada Honda (CUY, barra 7532 a 33 kV)** es radial desde San Juan 132 kV y tiene generación solar chica (HON1FV, HON4FV). La LO 7532 tiene un tope de 30 MW en `limites.json`, pero de la misma barra cuelgan los alimentadores radiales 7541 y 7542.
+- **Valle con el caso de pico:** en horas de valle el caso de pico trae reactivo capacitivo de sobra. Con factor de potencia fijo, el estimador infla la demanda de GBA para absorberlo; en 2026-03-27 03h fueron unos 1100 MW de más, entrando por Rodríguez 500/220. Se resolvió con el caso de valle `inv26va`: 4208 MW contra 4054 de la PD. Dejar libres los shunts en el estimador también lo corregía (ver abajo).
 
 ## Objetivo actual: rama `WLS`
-`main` tiene el estimador original: objetivo cuadrático por medición y por área, más penalidad softplus en los trafos de GBA.
+`main` tiene el estimador original: objetivo cuadrático por medición y por área, más penalidad softplus en los trafos de GBA. El estado de `WLS` y sus pendientes están resumidos en `scratchpad/scratchpad.md`.
 
-El objetivo es armar una rama nueva, **`WLS`**, que implemente el estimador de estado por mínimos cuadrados ponderados: `J = Σ((z−h)/σ)²`, con los pesos (σ) en configuración. Se arma desde `main`, trayendo de a poco lo que funcionó en las ramas de prueba.
+El objetivo es la rama **`WLS`** (creada desde `main`), que implementa el estimador de estado por mínimos cuadrados ponderados: `J = Σ((z−h)/σ)²`, con los pesos (σ) en configuración. Se arma desde `main`, trayendo de a poco lo que funcionó en las ramas de prueba.
 
 ### Ramas de prueba (solo referencia)
 Las ramas siguientes **fueron pruebas**: no se mergean. Se leen (`git show <rama>:<archivo>`, `git diff main..<rama>`) para recuperar ideas y código ya validados, y se reimplementa en `WLS` solo lo que conviene.
@@ -136,8 +158,9 @@ Referencia teórica: Abur & Expósito, *Power System State Estimation* (2004).
 - Detección de datos malos: capítulo 5.
 
 ## Forma de trabajo con el usuario
-- **Una rama por bloque de cambios** (`feat/...`, `fix/...`, `refactor/...`), sin commitear directo en `main`.
-- **Commitear solo lo que cambió Claude.** No tocar ni incluir los cambios sin commitear del usuario.
+- **Rama de trabajo actual: `WLS`.** Para otros bloques, una rama por bloque (`feat/...`, `fix/...`, `refactor/...`), sin commitear directo en `main` salvo que el usuario lo pida.
+- **No commitear automáticamente.** Los cambios de Claude quedan sin commitear para que el usuario los revise y los commitee junto con los suyos. Commitear solo si el usuario lo pide.
+- **No tocar ni revertir los cambios sin commitear del usuario.**
 - **Después de cambiar el estimador:**
   1. Validar las fechas de `test/state_estimation/` en paralelo.
   2. Guardar la corrida en `scratchpad/testN/` con su `README.md` y compararla con la anterior: estado de Ipopt, iteraciones, J de las mediciones reales, demanda de GBA contra la PD y flujos en los corredores.
@@ -146,3 +169,8 @@ Referencia teórica: Abur & Expósito, *Power System State Estimation* (2004).
   - balance global de la PD contra z y h;
   - residuos por intercambio;
   - reactivo por área: barras en vmax/vmin, generadores en qmin/qmax, MVAr de shunts.
+- **Si Ipopt no converge, mirar el log y los duales antes de tocar pesos o tolerancias:**
+  - `lg(rg)` positivo en casi todas las iteraciones indica falta de convexidad;
+  - `inf_du` alto y estancado, con el paso recortado (`alpha_pr` chico), indica algún multiplicador que diverge.
+
+  `scratchpad/analisis-vc/duales.jl` lista las restricciones y cotas con mayor |dual| y las ramas con el ángulo en su límite. Así se encontró el trafo con desfasaje de VICTFV.

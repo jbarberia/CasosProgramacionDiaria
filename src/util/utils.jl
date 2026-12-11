@@ -28,7 +28,10 @@ function set_voltage_bounds!(data::Dict{String, Any})
         end
     end
 
+    # Solo generadores en servicio: una máquina apagada (p.ej. en 0,4 kV aguas abajo de Goya)
+    # fijaba un piso de 0,90 que limitaba la carga de toda la cadena radial.
     for (i, gen) in data["gen"]
+        gen["gen_status"] == 0 && continue
         gen_bus = gen["gen_bus"]
         data["bus"][string(gen_bus)]["vmax"] = 1.10
         data["bus"][string(gen_bus)]["vmin"] = 0.90
@@ -78,8 +81,16 @@ for (i,bus) in data["bus"]
 end
 
 
+# owners de PSSE de las cargas (ver set_load_bounds!)
+const CARGAS_FIJAS = [3, 4, 5, 6, 7, 8, 9, 12, 14]   # servicios auxiliares
+const CARGAS_NO_NEGATIVAS = [1, 2, 901]              # residencial / industrial
+
+
 """
-Límites por defecto de las demandas según su dueño.
+Límites por defecto de las demandas según su dueño (owner de la carga en PSSE):
+- servicios auxiliares (`CARGAS_FIJAS`): fijas en su valor base;
+- residencial / industrial (`CARGAS_NO_NEGATIVAS`): no bajan de 0, o de su valor base
+  si es negativo (p.ej. generación modelada como carga).
 
 No modifica las cargas que ya tienen `pd_min` (límites explícitos de
 limites.json aplicados con `map_bounds_to_case!`): lo explícito tiene prioridad.
@@ -88,33 +99,62 @@ function set_load_bounds!(data::Dict{String, Any})
     for (i, load) in data["load"]
         haskey(load, "pd_min") && continue
 
-        # Demandas de Aluar fijas
-        aluar_source_id = [
-            ["LO", 268, "1 "],
-            ["LO", 269, "1 "],
-            ["LO", 217, "1 "],
-            ["LO", 193, "1 "],
-        ]
-        if load["source_id"] in aluar_source_id
-            load["pd_min"] = load["pd"]
-            load["pd_max"] = load["pd"]
-            load["qd_min"] = load["qd"]
-            load["qd_max"] = load["qd"]
-        end
-        
         # Servicios auxiliares fijos
-        if get(load, "load_owner", 0) in [3, 4, 5, 6, 7, 8, 9, 12, 14]
+        if get(load, "load_owner", 0) in CARGAS_FIJAS
             load["pd_min"] = load["pd"]
             load["pd_max"] = load["pd"]
             load["qd_min"] = load["qd"]
             load["qd_max"] = load["qd"]
         end
 
-        # Demanda residencial positiva
-        if get(load, "load_owner", 0) in [1, 2, 901]
-            load["pd_min"] = 0
+        # Demanda residencial / industrial: no baja de 0 (o de su valor base si es negativa,
+        # p.ej. generación modelada como carga)
+        if get(load, "load_owner", 0) in CARGAS_NO_NEGATIVAS
+            load["pd_min"] = min(0.0, load["pd"])
         end
     end
+end
+
+
+"""
+    set_branch_limits!(data)
+
+Marca con `limite_termico = true` las ramas de `src/config/flujo_monitoreado.json`. El
+estimador les impone `p² + q² ≤ rate_a²` (ver `build_state_estimation`), con `rate_a` el
+RATEA del caso (en pu), opcionalmente escalado por `factor` en la entrada.
+
+Cada entrada es un grupo de ramas: `source_id` lista los `source_id` completos de
+PSSE2PowerModels (en los T3, con el número de devanado al final).
+Avisa si una rama no está en el caso o no tiene RATEA.
+"""
+function set_branch_limits!(data::Dict{String, Any})
+    monitoreo = get_configuration_data()["flujo_monitoreado"]
+    por_source_id = Dict(branch["source_id"] => branch for (_, branch) in data["branch"])
+
+    marcados = 0
+    for (nombre, entrada) in sort(collect(monitoreo), by = first)
+        startswith(nombre, "_") && continue
+        factor = get(entrada, "factor", 1.0)
+
+        for id in entrada["source_id"]
+            branch = get(por_source_id, id, nothing)
+            if branch === nothing
+                @warn "flujo_monitoreado $nombre: la rama $id no está en el caso"
+                continue
+            end
+            branch["br_status"] == 0 && continue
+            rate = get(branch, "rate_a", 0.0)
+            if !(rate > 0) || !isfinite(rate)
+                @warn "flujo_monitoreado $nombre: la rama $id no tiene RATEA en el caso, queda sin límite"
+                continue
+            end
+            branch["rate_a"] = rate * factor
+            branch["limite_termico"] = true
+            marcados += 1
+        end
+    end
+    @info "flujo_monitoreado: $marcados ramas con límite térmico"
+    return marcados
 end
 
 

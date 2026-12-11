@@ -18,6 +18,7 @@ module CasosProgramacionDiaria
     include("util/web_downloader.jl")
     include("util/component_mapper.jl")
     include("util/utils.jl")
+    include("util/measurements.jl")
     
     include("core/ref.jl")
     include("core/variable.jl")
@@ -41,12 +42,14 @@ module CasosProgramacionDiaria
 
     export set_voltage_bounds!
     export set_load_bounds!
+    export set_branch_limits!
     
     export map_generators_to_case!
     export map_flows_to_case!
     export map_bounds_to_case!
     export map_summary_to_case!
-    # export map_area_zone_totals_to_case! # Not in use - TODO use summary vars
+    export build_measurements!
+    export measurement_report
 
     export run_state_estimation
     export run_voltage_correction

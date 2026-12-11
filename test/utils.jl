@@ -4,7 +4,7 @@ function get_optimizer(;
     acceptable_tol=5e-4,
     acceptable_iter=15,
     print_level=5,
-    nlp_scaling_method="none",    
+    # nlp_scaling_method="none",    
     kwds...
     )
 
@@ -14,7 +14,7 @@ function get_optimizer(;
         "acceptable_tol" => acceptable_tol,
         "acceptable_iter" => acceptable_iter,
         "print_level" => print_level,
-        "nlp_scaling_method" => nlp_scaling_method,
+        # "nlp_scaling_method" => nlp_scaling_method,
     )
 
     extra = Dict{String, Any}()

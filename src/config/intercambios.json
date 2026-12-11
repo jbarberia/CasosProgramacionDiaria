@@ -149,8 +149,15 @@
         "PD":[["ABASTO 5", "RODRIG 5"]]
     },
     "GBA_EZEIZA_RODRIGUEZ": {
-        "PSSE":[["LII", 3000, 3004, "A "]],
+        "PSSE":[
+            ["LII", 3000, 3004, "A "],
+            ["LII", 3003, 3004, "B "]
+        ],
         "PD":[["EZEIZA 5", "RODRIG 5"]]
+    },
+    "GBA_HENDERSON_EZEIZA": {
+        "PSSE":[["LII", 2006, 3000, "A "]],
+        "PD":[[" HEND2 5", "EZEIZA 5"]]
     },
     "GBA_V.DE_MAYO_EZEIZA": {
         "PSSE":[["LII", 2020, 3000, "2 "]],
@@ -222,7 +229,7 @@
     },
     "PBA_LAS_ARMAS_DOLORES": {
         "PSSE": [["LII", 2236, 2256, "1 "]],
-        "PD": [[" ARMAS 1", " DOLOR 1"]]
+        "PD": [[" DOLOR 1", " ARMAS 1"]]
     },
     "PBA_AZUL_FLORES": {
         "PSSE": [["LII", 2204, 2265, "1 "]],
@@ -363,7 +370,7 @@
     },
     "PBA_BAHIA_BLANCA_PUNTA_ALTA": {
         "PSSE": [["LII", 2206, 2322, "1 "]],
-        "PD": [["P.ALTA 1", "BLANC2 1"]]
+        "PD": [["BLANC2 1", "P.ALTA 1"]]
     },
     "PBA_PIEDRABUENA_PUNTA_ALTA": {
         "PSSE": [["LII", 2312, 2322, "1 "]],
@@ -599,7 +606,7 @@
         "PD": [["CAMPA3 1", "ZARAT1 1"]]
     },
     "PBA_FLORES_ROSAS": {
-        "PSSE": [["LII", 2262, 2265, "1 "]],
+        "PSSE": [["LII", 2260, 2261, "1 "]],
         "PD": [["FLORE2 1", " ROSAS 1"]]
     },
     "PBA_FLORES_SALADILLO": {
@@ -792,6 +799,14 @@
     "NEA_BELLA_VISTA_BRUGNE": {
         "PSSE": [["LII", 5202, 5273, "1 "]],
         "PD": [["BVISTA 1", "BRUGNE 1"]]
+    },
+    "NEA_BELLA_VISTA_GOYA": {
+        "PSSE": [["LII", 5202, 5216, "1 "]],
+        "PD": [["BVISTA 1", " GOYA  1"]]
+    },
+    "NEA_SANTA_CATALINA_BRUGNE": {
+        "PSSE": [["LII", 5238, 5273, "1 "]],
+        "PD": [["S.CATA 1","BRUGNE 1"]]
     },
     "NEA_RINCON_ITUZAINGO": {
         "PSSE": [["LII", 5250, 5294, "2 "]],
@@ -1096,7 +1111,7 @@
     },
     "NOA_M.QUEMADO_COBOS": {
         "PSSE": [["LII", 8007, 8009, "1 "]],
-        "PD": [["MQUEMA 5", "COBOS  5"]]
+        "PD": [["COBOS  5", "MQUEMA 5"]]
     },
     "PAT_FUTALEUFU_P.MADRYN": {
         "PSSE": [
@@ -1607,7 +1622,6 @@
         ],
         "PD": [["COBOS  5", "COBOS  3"]]
     },
-
     "NOA_S.JUANCITO_500_132": {
         "PSSE": [["T3", 8008, 8300, 8804, "1 ", 1]],
         "PD": [["JUANCI 5", "JUANCI 1"]]
@@ -1616,13 +1630,13 @@
         "PSSE": [["T3", 8010, 8302, 8803, "1 ", 1]],
         "PD": [["MQUEMA 5", "MQUEMA 1"]]
     },
-    "CUY_NUEVA_SAN_JUAN_LA_BEBIDA": {
-        "PSSE": [["LII", 7203, 7255, "1 "]],
-        "PD": [["NSJUAN 1", "BEBIDA 1"]]
+    "CUY_C.HONDA_SAN_JUAN_132": {
+        "PSSE": [["LII", 7202, 7244, "1 "]],
+        "PD": [["CHONDA 1", "S.JUAN 1"]]
     },
-    "CUY_RIELES_SAN_JUAN": {
-        "PSSE": [["LII", 7239, 7244, "1 "]],
-        "PD": [["P.RIEL 1", "S.JUAN 1"]]
+    "CUY_CRUZ_DE_PIEDRA_SAN_JUAN": {
+        "PSSE": [["LII", 7103, 7110, "1 "]],
+        "PD": [["PIEDRA 2", "S.JUAN 2"]]
     },
     "CUY_NUEVA_SAN_JUAN_SAN_JUAN": {
         "PSSE": [
@@ -1631,9 +1645,20 @@
         ],
         "PD": [["NSJUAN 1", "S.JUAN 1"]]
     },
-    "CUY_CRUZ_DE_PIEDRA_SAN_JUAN": {
-        "PSSE": [["LII", 7102, 7103, "1 "]],
-        "PD": [["PIEDRA 2", "S.JUAN 2"]]
+    "CUY_RIELES_LA_BEBIDA": {
+        "PSSE": [
+            ["LII", 7239, 7255, "1 "],
+            ["LII", 7239, 7255, "2 "]
+        ],
+        "PD": [["P.RIEL 1", "BEBIDA 1"]]
+    },
+    "CUY_NUEVA_SAN_JUAN_LA_BEBIDA": {
+        "PSSE": [["LII", 7203, 7255, "1 "]],
+        "PD": [["NSJUAN 1", "BEBIDA 1"]]
+    },
+    "CUY_RIELES_SAN_JUAN": {
+        "PSSE": [["LII", 7239, 7244, "1 "]],
+        "PD": [["P.RIEL 1", "S.JUAN 1"]]
     },
     "CUY_CRUZ_DE_PIEDRA_GRAN_MENDOZA_220": {
         "PSSE": [

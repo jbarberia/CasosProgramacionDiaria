@@ -1,0 +1,66 @@
+{
+    "_nota": "Desvíos estándar (σ) de las mediciones del estimador de estado, en MW. σ = max(rel · base, min_mw); base = Σpmax del grupo (generador) o |z| (intercambio, demanda_region). La tecnología del generador son los caracteres 5-6 del nemo.",
+    "generador": {
+        "TG": {
+            "rel_pmax": 0.021,
+            "min_mw": 2.0
+        },
+        "TV": {
+            "rel_pmax": 0.023,
+            "min_mw": 2.0
+        },
+        "NU": {
+            "rel_pmax": 0.026,
+            "min_mw": 2.0
+        },
+        "DI": {
+            "rel_pmax": 0.05,
+            "min_mw": 1.0
+        },
+        "HI": {
+            "rel_pmax": 0.05,
+            "min_mw": 2.0
+        },
+        "HB": {
+            "rel_pmax": 0.063,
+            "min_mw": 2.0
+        },
+        "EO": {
+            "rel_pmax": 0.15,
+            "min_mw": 2.0
+        },
+        "FV": {
+            "rel_pmax": 0.121,
+            "min_mw": 2.0
+        },
+        "default": {
+            "rel_pmax": 0.05,
+            "min_mw": 2.0
+        }
+    },
+    "intercambio": {
+        "rel": 0.1,
+        "min_mw": 20.0
+    },
+    "demanda_region": {
+        "rel": 0.02,
+        "min_mw": 10.0
+    },
+    "pseudo_carga": {
+        "rel": 0.25,
+        "min_mw": 2.0,
+        "_nota": "σ = max(rel · |z|, min_mw). por_region reemplaza rel/min_mw en una región de la PD: GBA no tiene mediciones en 132 kV, el reparto lo deciden los intercambios 500/220 y el límite térmico de los trafos 220/132 kV (flujo_monitoreado.json).",
+        "por_region": {
+            "GBA": {
+                "rel": 1.0,
+                "min_mw": 2.0
+            }
+        }
+    },
+    "pseudo_generacion": {
+        "_nota": "Generadores sin medición de la PD: z = pg_base · k_gen (escala global), σ = max(rel_pmax · pmax, min_mw).",
+        "rel_pmax": 0.3,
+        "min_mw": 2.0
+    },
+    "_calibracion": "Generación calibrada el 2026-12-08 con los residuos de las 6 fechas de test: σ_nuevo = σ·sqrt(media((r/σ)²)) en TG, TV, FV, NU y HB. DI, HI y EO no se calibran: tienen poca redundancia y su residuo es casi nulo aunque tengan error (Abur & Expósito, sec. 5.2). Intercambios: media((r/σ)²) = 4.87 con max(5 %, 10 MW) → σ ×2.2 ≈ max(10 %, 20 MW)."
+}

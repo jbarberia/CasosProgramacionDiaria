@@ -15,67 +15,53 @@ end
 
 
 """
-Objetivo que penaliza desvios sin peso
-"""
-function objective_measurement_quadratic_loss(pm::_PM.AbstractPowerModel, nw=nw_id_default)
-    loss = 0
-    measures = 0
+    objective_wls(pm)
 
-    # generators
+Mínimos cuadrados ponderados: `J = Σ ((z - h(x)) / σ)²` sobre `ref(pm, :measurements)`
+(armadas con `build_measurements!`). `h(x)` es la suma de `pg` de los generadores, de `p`
+en los arcos del intercambio, `pd` de la carga (pseudo-medición) o la suma de `pd` de las
+cargas de las áreas de la región.
+"""
+function objective_wls(pm::_PM.AbstractPowerModel, nw=nw_id_default)
+    J = 0.0
+
     pg = var(pm, nw, :pg)
-    for (i, gen) in ref(pm, nw, :gen)
-        if haskey(gen, "pg_des")
-            pg_des = gen["pg_des"]
-            loss += (pg[i] - pg_des)^2
-            measures += 1
-        end
-    end
-
-    # interchanges
     p = var(pm, nw, :p)
-    arcs = Set(p.axes[1])
-    for (i, flow) in ref(pm, nw, :flows)
-        # Las ramas fuera de servicio no están en `arcs`. Si quedan ramas en servicio
-        # (p.ej. transformadores en paralelo) éstas llevan todo el intercambio.
-        indices = filter(idx -> idx in arcs, flow["branches"])
-        if isempty(indices)
-            @warn "intercambio $(flow["name"]) omitido: todas sus ramas están fuera de servicio"
-            continue
-        end
-        p_meas = sum(p[idx] for idx in indices)
-        p_des = flow["p_des"]
-        loss += (p_meas - p_des)^2
-        measures += 1
-    end
-
-    return measures > 0 ? loss / measures : 0.0
-end
-
-
-"""
-Totales por area
-"""
-function objective_area_quadratic_loss(pm::_PM.AbstractPowerModel, nw=nw_id_default)
-    n = 0
-    loss = 0.0
-
     pd = var(pm, nw, :pd)
+    gen_ids = Set(ids(pm, nw, :gen))
+    arcs = Set(p.axes[1])
     area_load = ref(pm, nw, :area_load)
-    
-    area_totals = ref(pm, nw, :area_totals)
-    for (i, area_total) in area_totals
-        subtotal = 0.0
-        for area in area_total["areas"]
-            for index in get(area_load, area, [])
-                subtotal += pd[index]
-            end
-        end
+    load_ids = Set(ids(pm, nw, :load))
 
-        loss += (subtotal - area_total["pd"])^2
-        n += 1
+    for (_, m) in ref(pm, nw, :measurements)
+        if m["tipo"] in ("generacion", "pseudo_generacion")
+            indices = [g for g in m["componentes"] if g in gen_ids]
+            isempty(indices) && continue
+            h = sum(pg[g] for g in indices)
+        elseif m["tipo"] == "intercambio"
+            # Las ramas fuera de servicio no están en `arcs`. Si quedan ramas en servicio
+            # (p.ej. transformadores en paralelo) éstas llevan todo el intercambio.
+            indices = [a for a in m["componentes"] if a in arcs]
+            if isempty(indices)
+                @warn "intercambio $(m["nombre"]) omitido: todas sus ramas están fuera de servicio"
+                continue
+            end
+            h = sum(p[a] for a in indices)
+        elseif m["tipo"] == "pseudo_carga"
+            l = m["componentes"][1]
+            l in load_ids || continue
+            h = pd[l]
+        elseif m["tipo"] == "demanda_region"
+            indices = [l for area in m["componentes"] for l in get(area_load, area, [])]
+            isempty(indices) && continue
+            h = sum(pd[l] for l in indices)
+        else
+            error("tipo de medición desconocido: $(m["tipo"])")
+        end
+        J += ((m["z"] - h) / m["sigma"])^2
     end
 
-    return n > 0 ? loss / n : 0.0
+    return J
 end
 
 
@@ -104,6 +90,17 @@ function objective_transformer_voltage_control(pm::_PM.AbstractPowerModel, nw=nw
 end
 
 
+"""
+    _penalidad_movimiento(dt, eps)
+
+Pseudo-Huber `sqrt(dt² + eps²)/eps - 1`: cuadrática para `|dt| ≪ eps` y lineal para
+`|dt| ≫ eps`, así que favorece mover pocos elementos. Es convexa; la anterior,
+`dt²/(dt² + eps²)`, tenía curvatura negativa para `|dt| > eps/√3` y obligaba a Ipopt a
+regularizar el Hessiano.
+"""
+_penalidad_movimiento(dt, eps) = sqrt(dt^2 + eps^2) / eps - 1
+
+
 function objective_transformer_movement(pm::_PM.AbstractPowerModel, nw=nw_id_default)
     eps  = 0.0125
     loss = 0.0
@@ -117,7 +114,7 @@ function objective_transformer_movement(pm::_PM.AbstractPowerModel, nw=nw_id_def
         is_fixed(tm) && continue
         t0 = branch["tm_start"]
         dt = tm - t0
-        loss += dt^2 / (dt^2 + eps^2)
+        loss += _penalidad_movimiento(dt, eps)
         n += 1
     end
     return n > 0 ? loss / n : 0.0
@@ -160,7 +157,7 @@ function objective_shunt_movement(pm::_PM.AbstractPowerModel, nw=nw_id_default)
         is_fixed(bs) && continue
         b0 = shunt["bs_start"]
         dt = bs - b0
-        loss += dt^2 / (dt^2 + eps^2)
+        loss += _penalidad_movimiento(dt, eps)
         n += 1
     end
     return n > 0 ? loss / n : 0.0
@@ -222,49 +219,6 @@ function objective_gen_reactive_power_reserve(pm::_PM.AbstractPowerModel, nw=nw_
         alpha = 30.0
         loss += rho/alpha * softplus(alpha * (q_min - q))
         loss += rho/alpha * softplus(alpha * (q - q_max))
-        n += 1
-    end
-
-    return n > 0 ? loss / n : 0.0
-end
-
-
-function objective_transformer_GBA(pm::_PM.AbstractPowerModel, nw=nw_id_default)
-    loss = 0
-    n = 0
-
-    source2idx = Dict(brn["source_id"] => (i, brn["f_bus"], brn["t_bus"]) for (i, brn) in ref(pm, :branch))
-
-    xfmr_gba = [
-        ["T3", 3138, 3386, 3519, "1 ", 1],
-        ["T3", 3138, 3386, 3520, "2 ", 1],
-        ["T3", 3130, 3372, 3542, "8 ", 1],
-        ["T3", 3130, 3372, 3515, "7 ", 1],
-        ["T3", 3136, 3743, 3518, "2 ", 1],
-        ["T3", 3136, 3744, 3532, "3 ", 1],
-        ["T3", 3146, 3466, 3534, "1 ", 1],
-        ["T3", 3146, 3466, 3535, "2 ", 1],
-        ["T3", 3150, 3262, 3530, "1 ", 1],
-        ["T3", 3132, 3371, 3516, "6 ", 1],
-        ["T3", 3149, 3290, 3581, "1 ", 1],
-        ["T3", 3134, 3746, 3517, "1 ", 1],
-        ["T3", 3144, 3410, 3526, "1 ", 1],
-        ["T3", 3145, 3410, 3531, "2 ", 1],
-    ]
-
-    for xfmr in xfmr_gba
-        index = get(source2idx, xfmr, nothing)
-        if index === nothing
-            @warn "transformador GBA $xfmr no está en servicio en el caso, se omite su penalización"
-            continue
-        end
-        p = var(pm, nw, :p, index)
-        p_max =  2.8
-        p_min = -2.8
-        rho = 1.00
-        alpha = 50
-        loss += rho/alpha * softplus(alpha * (p_min - p))
-        loss += rho/alpha * softplus(alpha * (p - p_max))
         n += 1
     end
 
