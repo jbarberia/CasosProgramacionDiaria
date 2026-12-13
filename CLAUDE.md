@@ -60,6 +60,16 @@ Idioma del repo: español. Código, comentarios, commits y respuestas van en esp
   - los logs de Ipopt (`*_se.log`, `*_vc.log`).
 
   Todo `test/output/` está ignorado por git.
+- **Caso sintético** (`test/sintetico/`): la verdad es `test/sintetico/inv25hr.sav`, la red de `inv26pi` con la demanda y la generación de `inv25hr_original.sav`.
+  - **Cómo se arma:** con `scratchpad/test-19-sintetico-sin-nemo/transferir_despacho.py` (PSSE34, `C:/python27/python.exe`). El comando está en su encabezado; hay que volver a correrlo si cambia `inv26pi`.
+  - **PD sintética:** `armar_pd_sintetica` arma los CSV desde el caso y los comprime en `PDyymmdd.zip`, que se lee con `get_programacion_diaria(fecha; cache_dir)`.
+  - **Dos variantes:**
+    - `red_propia`: el estimador parte de `inv26pi`. Mezcla error de modelo con identificabilidad: los dos casos tienen cientos de ramas y barras distintas;
+    - `misma_red`: el estimador corre sobre la red de `inv25hr` con la demanda de `inv26pi` como prior. No tiene error de modelo.
+  - **Salida:** `test/output/sintetico/inv25hr/`, con un xlsx por variante.
+  - **Barrido de ruido:** `test/sintetico/barrido_ruido.jl`, en `runtests` con ruido 0, 1 y 2σ y semillas 1 y 2 (5 estimaciones). Verifica que converja, que el estimador filtre el ruido de los corredores y que J crezca con ruido², con redundancia (m − n)/m ≈ 0,45. También se puede correr suelto con argumentos; el uso está en el encabezado del archivo.
+  - **La verdad se abre con `cargar_verdad`**, que propaga la topología: `inv25hr` tiene 9,5 GW de máquinas en servicio en barras aisladas.
+- **Las tensiones no son observables en el estimador.** Solo hay mediciones de P, y el objetivo no tiene términos de V ni de Q. vm queda libre dentro de las cotas y la define la corrección de tensión.
 - **Para correr varias fechas, un proceso por fecha en paralelo:** `julia --project=<repo> <script> <args>`.
 - **Las corridas propias de Claude no escriben en `test/output/`.** Así no pisan ni bloquean los archivos de una corrida que el usuario tenga en curso en su REPL.
 - **`export_case` guarda `previo.sav` en el directorio de trabajo.** Los procesos lanzados en paralelo deben correr con su carpeta de salida como directorio de trabajo, para no dejar ni pisar ese archivo en la raíz del repo.

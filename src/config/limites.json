@@ -205,7 +205,7 @@
     },
     "NOA_DEMANDA_SALTA_PARQUE_INDUSTRIAL": {
         "component": "load",
-        "source_id": ["LO", 8217, "1 "],
+        "source_id": ["LO", 8209, "1 "],
         "pd_min": 0.00,
         "pd_max": 0.30
     },
@@ -2036,12 +2036,6 @@
         "pd_min": 0.00,
         "pd_max": 0.05
     },
-    "CUYO_DEMANDA_SJUAFV01": {
-        "component": "load",
-        "source_id": ["LO", 7620, "1 "],
-        "pd_min": 0.00,
-        "pd_max": 0.75
-    },
     "CUYO_DEMANDA_SAN_JUAN_33": {
         "component": "load",
         "source_id": ["LO", 7502, "1 "],
@@ -2464,7 +2458,7 @@
     },
     "SOLATG02": {
         "component": "gen",
-        "source_id": ["ME", 2635, "1 "],
+        "source_id": ["ME", 2636, "1 "],
         "pmin": 0.20,
         "pmax": 0.50
     },
