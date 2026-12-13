@@ -269,8 +269,8 @@
         "PD": [["CHASCO 1", " DOLOR 1"]]
     },
     "PBA_TRES_ARROYOS_DORREGO": {
-        "PSSE": [["LII", 2228, 2236, "1 "]],
-        "PD": [[" 3ARRO 1", " DORRE 1"]]
+        "PSSE": [["LII", 2232, 2350, "1 "]],
+        "PD": [[" DORRE 1", " 3ARRO 1"]]
     },
     "PBA_GONZALES_CHAVES_NECOCHEA": {
         "PSSE": [["LII", 2238, 2288, "1 "]],
@@ -672,10 +672,6 @@
     "PBA_PIEDRABUENA_URBANA": {
         "PSSE": [["LII", 2313, 2354, "1 "]],
         "PD": [["PBUENA 1", "URBABB 1"]]
-    },
-    "PBA_P.ALTA_ROSALES": {
-        "PSSE": [["LII", 2322, 2382, "1 "]],
-        "PD": [["P.ALTA 1", "ROSALE 1"]]
     },
     "PBA_VIEDMA_PATAGONES": {
         "PSSE": [["LII", 330, 2222, "1 "]],
@@ -1354,7 +1350,7 @@
     },
     "BAS_HENDERSON_500_220": {
         "PSSE": [["T3", 2006, 2104, 2543, "3 ", 1]],
-        "PD": [[" HEND2 5", " HENDE 1"]]
+        "PD": [[" HEND2 5", " HENDE 2"]]
     },
     "BAS_ATUCHA_220_132": {
         "PSSE": [
@@ -1397,7 +1393,7 @@
             ["T3", 2102, 2214, 2802, "1 ", 1],
             ["T3", 2102, 2214, 2817, "2 ", 1]
         ],
-        "PD": [["BRAGAD 1", "BRAGAD 6"]]
+        "PD": [["BRAGAD 2", "BRAGAD 1"]]
     },
     "BAS_RAMALLO_220_132": {
         "PSSE": [  
