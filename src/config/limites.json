@@ -666,13 +666,6 @@
         "pd_max": 0.80,
         "_nota": "base 2026 modela trafos"
     },
-    "GBA_DEMANDA_OROVERDE_MT": {
-        "component": "load",
-        "source_id": ["LO", 3819, "1 "],
-        "pd_min": 0.00,
-        "pd_max": 0.80,
-        "_nota": "modelado en 2026 por ingreso de BESS"
-    },
     "GBA_DEMANDA_G.CATAN_13": {
         "component": "load",
         "source_id": ["LO", 3588, "1 "],
