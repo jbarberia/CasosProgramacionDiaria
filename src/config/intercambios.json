@@ -718,9 +718,9 @@
         "PSSE": [["LII", 1030, 2004, "1 "]],
         "PD": [["MACACH 5", " HEND1 5"]]
     },
-    "PBA_MDPIND_1_MIRAM_1": {
+    "PBA_MIRAM_1_MDPIND_1": {
         "PSSE": [["LII", 2282, 2303, "1 "]],
-        "PD": [["MDPIND 1", " MIRAM 1"]]
+        "PD": [[" MIRAM 1", "MDPIND 1"]]
     },
     "PBA_MERBA_1_LUJAN_1": {
         "PSSE": [["LII", 2268, 2278, "1 "]],
