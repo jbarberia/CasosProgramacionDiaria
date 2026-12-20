@@ -627,7 +627,7 @@
         "PSSE": [["LII", 1257, 2329, "1 "]],
         "PD": [["GUATRA 1", "PUAN   1"]]
     },
-    "PBA_PIGUE_PUAN": {
+    "_PBA_PIGUE_PUAN": {
         "PSSE": [["LII", 2316, 2329, "1 "]],
         "PD": [[" PIGUE 1", "PUAN   1"]]
     },
