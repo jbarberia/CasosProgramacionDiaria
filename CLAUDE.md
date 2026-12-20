@@ -41,8 +41,11 @@ Idioma del repo: español. Código, comentarios, commits y respuestas van en esp
 ### Configuración (`src/config/`)
 - `maqhid.json`, `valores_generadores.json`: nemotécnico de la PD → máquinas del caso (`[bus, id]`).
 - `balance.json`: regiones de la PD → áreas de PSSE.
-  - PAT queda sin áreas a propósito: no se sabe si el total de la PD incluye a Aluar.
+  - `RESTAR`: consumo incluido en la demanda neta de una región que se mide aparte, y que `map_summary_to_case!` descuenta.
+  - PAT mide solo el área 21: `demanda neta − (PMAD-330→APPA-330) − ALUAEO − ALU1EO`. El total de la PD incluye a Aluar (área 16), que queda regulado por su corredor. No usar `[16, 21]`: el caso tiene la carga bruta de Aluar y varias máquinas propias que la PD no informa.
 - `intercambios.json`: corredores de la PD (columnas de la PD) → ramas del caso.
+  - `RESTAR_GENERACION` (opcional): nemos que la PD inyecta en el nodo de envío y que en el caso están detrás del corredor; se descuentan del flujo programado. Lo usa `PATAGONIA_ALUAR`: la PD pone la térmica de Aluar en PMAD-330.
+- En todos los archivos, las claves de primer nivel que empiezan con `_` son notas o entradas desactivadas: `get_configuration_data` las descarta.
 - `limites.json`: límites por componente identificados por `source_id`. Tiene precedencia sobre `set_load_bounds!`. Claves especiales:
   - `fp_libre`: carga con factor de potencia libre;
   - `grupo_balance`: traslado de generación entre barras mediante cargas ficticias.

@@ -47,7 +47,9 @@
             ["LII", 200, 211, "1 "],
             ["LII", 200, 213, "1 "]  
         ],
-        "PD":[["PMAD-330", "APPA-330"]]
+        "PD":[["PMAD-330", "APPA-330"]],
+        "_nota": "la PD inyecta la térmica de Aluar en PMAD-330; en el caso está detrás del corredor",
+        "RESTAR_GENERACION": ["ALUATG05", "ALUATG06", "ALUATG07", "ALUATG08", "ALUATV01"]
     },
     "PATAGONIA_AIKE_OROPLATA": {
         "PSSE":[["LII",455, 457, "1 "]],
@@ -621,7 +623,7 @@
         "PSSE": [["LII", 2206, 2219, "1 "]],
         "PD": [["BLANC1 1", "GENOVE 1"]]
     },
-    "PBA_GUATRA_1_PUAN_1": {
+    "_PBA_GUATRA_1_PUAN_1": {
         "PSSE": [["LII", 1257, 2329, "1 "]],
         "PD": [["GUATRA 1", "PUAN   1"]]
     },

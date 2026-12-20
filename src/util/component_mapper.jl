@@ -32,6 +32,8 @@ function get_configuration_data()
     for archivo in archivos
         config_data[archivo] = open("$root/$archivo.json") do io 
             data = JSON3.read(io, Dict{String, Any})
+            # las claves que empiezan con "_" son notas o entradas desactivadas
+            filter!(((k, _),) -> !startswith(k, "_"), data)
         end
     end
 
@@ -349,9 +351,25 @@ function map_generators_to_case!(data, programacion)
     end
 end
 
+"Generación programada (MW) de una lista de nemos. `nothing` si alguno no está en la PD."
+function _generacion_programada(programacion, nemos, hora_str)
+    valores = programacion["VALORES_GENERADORES"]
+    total = 0.0
+    for nemo in nemos
+        filas = valores.GRUPO .== nemo
+        any(filas) || return nothing
+        total += sum(valores[filas, hora_str])
+    end
+    return total
+end
+
+
 """
 Mapea los datos a la entrada flows, para poder tener mas control
 sobre interfaces y limites inter-areas que involucren mas de una linea.
+
+`RESTAR_GENERACION` (opcional, en intercambios.json) descuenta del flujo programado los
+nemos que la PD inyecta en el nodo de envío y que en el caso están detrás del corredor.
 """
 function map_flows_to_case!(data, programacion)
     baseMVA = data["baseMVA"]
@@ -414,6 +432,13 @@ function map_flows_to_case!(data, programacion)
             @warn "intercambio $name omitido por no encontrarlo en programación diaria"
             continue
         end
+
+        generacion = _generacion_programada(programacion, get(dato_intercambio, "RESTAR_GENERACION", []), hora_str)
+        if generacion === nothing
+            @warn "intercambio $name omitido: falta en la PD un generador de RESTAR_GENERACION"
+            continue
+        end
+        p_des -= generacion / baseMVA
         
         data["flows"][string(flow_idx)] = Dict(
             "index" => flow_idx,
@@ -462,7 +487,28 @@ end
 
 
 """
-Mapea datos de demandas globales
+Consumo incluido en la demanda neta de una región que se mide aparte (p.ej. Aluar en PAT),
+en MW: flujos de `INTERCONEXIONES` más generación de `VALORES_GENERADORES`, según la
+sección `RESTAR` de balance.json. `nothing` si falta algún dato en la PD.
+"""
+function _demanda_a_restar(resta, programacion, hora_str)
+    total = _generacion_programada(programacion, get(resta, "VALORES_GENERADORES", []), hora_str)
+    total === nothing && return nothing
+
+    inter = programacion["INTERCONEXIONES"]
+    for (nodo1, nodo2) in get(resta, "INTERCONEXIONES", [])
+        directo = (inter.NODO1 .== nodo1) .& (inter.NODO2 .== nodo2)
+        inverso = (inter.NODO1 .== nodo2) .& (inter.NODO2 .== nodo1)
+        any(directo) || any(inverso) || return nothing
+        total += sum(inter[directo, hora_str]) - sum(inter[inverso, hora_str])
+    end
+    return total
+end
+
+
+"""
+Mapea datos de demandas globales. Descuenta de cada región lo indicado en la sección
+`RESTAR` de balance.json.
 """
 function map_summary_to_case!(data, programacion)
     baseMVA = data["baseMVA"]
@@ -471,6 +517,7 @@ function map_summary_to_case!(data, programacion)
     config = get_configuration_data()
     balance = config["balance"]
     rge2areas = balance["RGE"]
+    restar = get(balance, "RESTAR", Dict())
     
     df = programacion["BALANCE"]
     df = filter(row -> row.VARIABLE == "Demanda Neta", df)
@@ -483,10 +530,15 @@ function map_summary_to_case!(data, programacion)
             @warn "región $(row["RGE"]) de la PD no está en balance.json, se omite su demanda neta"
             continue
         end
+        resta = _demanda_a_restar(get(restar, row["RGE"], Dict()), programacion, hora_str)
+        if resta === nothing
+            @warn "región $(row["RGE"]): falta en la PD un dato de RESTAR, se omite su demanda neta"
+            continue
+        end
         data["area_totals"][string(i)] = Dict(
             "nombre" => string(row["RGE"]),
             "areas" => areas,
-            "pd" => row[hora_str] / baseMVA
+            "pd" => (row[hora_str] - resta) / baseMVA
         )
     end
 end

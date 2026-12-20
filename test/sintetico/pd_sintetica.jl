@@ -58,7 +58,8 @@ abierto con `cargar_verdad`, es decir con la topología propagada y sin `prepare
 - `MAQHID_DESPACHADAS`: máquinas en servicio de cada central de `maqhid.json`.
 - `INTERCONEXIONES`: flujo de cada corredor de `intercambios.json`, en su primer par
   de nodos de la PD (0 en los demás pares).
-- `BALANCE`: demanda neta por región de `balance.json` (Σ pd de las cargas de sus áreas).
+- `BALANCE`: demanda neta por región de `balance.json` (Σ pd de las cargas de sus áreas, más
+  lo que `map_summary_to_case!` descuenta por la sección `RESTAR`).
 
 Con `ruido > 0` suma `ruido·σ·ε` (ε ~ N(0,1)) a cada valor, con el σ de `pesos.json`.
 
@@ -139,6 +140,9 @@ function armar_pd_sintetica(data, fecha::DateTime, dir::AbstractString; ruido=0.
         end
         p = _flujo_corredor(brns, flows) * baseMVA
         p = ruidoso(p, sigma(p_int["rel"], p, p_int["min_mw"]))
+        # inverso de map_flows_to_case!: la PD no ve esta generación detrás del corredor
+        p += something(CasosProgramacionDiaria._generacion_programada(
+            Dict("VALORES_GENERADORES" => df_valores), get(corredor, "RESTAR_GENERACION", []), "H01"), 0.0)
         pares = [String.(par) for par in corredor["PD"]]
         length(pares) > 1 && advertir!("corredor_varios_pares", name, "todo el flujo en $(pares[1]), 0 en $(pares[2:end])")
         for (k, par) in enumerate(pares)
@@ -166,11 +170,15 @@ function armar_pd_sintetica(data, fecha::DateTime, dir::AbstractString; ruido=0.
         pd_area[area_de(load)] = get(pd_area, area_de(load), 0.0) + load["pd"] * baseMVA
     end
     pb = pesos["demanda_region"]
+    tablas_resta = Dict("VALORES_GENERADORES" => df_valores, "INTERCONEXIONES" => df_inter)
+    restar = get(config["balance"], "RESTAR", Dict())
     df_balance = DataFrame()
     for rge in sort(collect(keys(config["balance"]["RGE"])))
         areas = config["balance"]["RGE"][rge]
         pd = sum((get(pd_area, a, 0.0) for a in areas); init=0.0)
         isempty(areas) || (pd = ruidoso(pd, sigma(pb["rel"], pd, pb["min_mw"])))
+        # inverso de map_summary_to_case!: la demanda neta de la PD incluye lo que se mide aparte
+        pd += something(CasosProgramacionDiaria._demanda_a_restar(get(restar, rge, Dict()), tablas_resta, "H01"), 0.0)
         push!(df_balance, _fila_pd((TIPO="D", RGE=rge, VARIABLE="Demanda Neta"), pd))
     end
 

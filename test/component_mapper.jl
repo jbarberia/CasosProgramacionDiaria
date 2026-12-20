@@ -45,4 +45,33 @@ end
         interchange = Dict(flow["name"] => flow for (i, flow) in data["flows"])
         @test isapprox(interchange["PATAGONIA_S.A.OESTE_S.A.ESTE"]["p_des"], 0.02; atol=1e-4)
     end
+
+    @testset failfast=true "demanda por región" begin
+        map_summary_to_case!(data, prog)
+        total = Dict(t["nombre"] => t["pd"] * data["baseMVA"] for (_, t) in data["area_totals"])
+        hora = CasosProgramacionDiaria.pd_hour_str(fecha)
+        balance = filter(row -> row.VARIABLE == "Demanda Neta", prog["BALANCE"])
+        for row in eachrow(balance)
+            row.RGE == "PAT" && continue
+            haskey(total, row.RGE) && @test isapprox(total[row.RGE], row[hora])
+        end
+
+        # PAT sin Aluar: demanda neta - corredor - parques eólicos de Aluar
+        @test total["PAT"] < only(balance[balance.RGE .== "PAT", hora])
+        inter, gen = prog["INTERCONEXIONES"], prog["VALORES_GENERADORES"]
+        corredor = only(inter[(inter.NODO1 .== "PMAD-330") .& (inter.NODO2 .== "APPA-330"), hora])
+        eolica = sum(gen[in.(gen.GRUPO, Ref(["ALUAEO", "ALU1EO"])), hora])
+        @test isapprox(total["PAT"], only(balance[balance.RGE .== "PAT", hora]) - corredor - eolica)
+    end
+
+    @testset failfast=true "par de intercambio invertido" begin
+        prog_inv = Dict(
+            "VALORES_GENERADORES" => DataFrame(GRUPO=["EOL"], H01=[10.0]),
+            "INTERCONEXIONES" => DataFrame(NODO1=["B"], NODO2=["A"], H01=[-100.0]),
+        )
+        resta = Dict("INTERCONEXIONES" => [["A", "B"]], "VALORES_GENERADORES" => ["EOL"])
+        @test CasosProgramacionDiaria._demanda_a_restar(resta, prog_inv, "H01") == 110.0
+        resta["VALORES_GENERADORES"] = ["NO_ESTA"]
+        @test CasosProgramacionDiaria._demanda_a_restar(resta, prog_inv, "H01") === nothing
+    end
 end

@@ -9,7 +9,15 @@
         "LIT":[8],
         "NEA":[10],
         "NOA":[15],
-        "PAT":[]        
+        "PAT":[21]
+    },
+
+    "RESTAR": {
+        "PAT": {
+            "_nota": "La demanda neta PAT incluye a Aluar (área 16), que se mide aparte con PATAGONIA_ALUAR. Su consumo es el corredor más sus parques eólicos. La térmica de Aluar no se resta: la PD la inyecta en PMAD-330 y su consumo ya está en el corredor.",
+            "INTERCONEXIONES": [["PMAD-330", "APPA-330"]],
+            "VALORES_GENERADORES": ["ALUAEO", "ALU1EO"]
+        }
     },
 
     "VARIABLE": {
