@@ -56,3 +56,79 @@ julia --project=<repo> test/calibracion/dias_representativos.jl <dir_zips> <sali
 - **Variables:** se agregan por región y tecnología. Los scripts usaban las ~760 unidades por
   separado, y el agrupamiento quedaba dominado por qué máquinas estaban en servicio.
 - **K:** se elige por un criterio, y el representante excluye junio de 2025.
+
+## Calibración de los σ (`calibrar_pesos.jl`)
+
+Ajusta los σ de las mediciones de `pesos.json` con las horas de `fechas_calibracion.csv`.
+
+```
+julia --project=<repo> test/calibracion/calibrar_pesos.jl <dir_zips> <salida> [iteraciones] [semillas] [trabajadores] [estadistico]
+```
+
+- Por defecto: 3 iteraciones, 10 semillas, 6 procesos y `media` como estadístico.
+- Cada iteración corre 32 estimaciones: las 21 horas reales y 11 del caso sintético. Tarda unos 8 minutos.
+- **No toca `src/config/pesos.json`.** Los pesos de cada iteración se pasan a los procesos con la
+  variable de entorno `CPD_PESOS`, que `get_configuration_data` lee en lugar del archivo del
+  repo. El resultado queda en `<salida>/pesos_propuestos.json`.
+
+### Regla
+El residuo `r = z − h(x̂)` no es el error de la medición. Su varianza es Ω_ii = σ_i² − (H G⁻¹ Hᵀ)_ii,
+menor que σ_i² (Abur & Expósito, sec. 5.3). Con los σ correctos, `media((r/σ)²)` no vale 1: vale la
+redundancia local de cada clase de medición. Por eso cada clase t se compara con su valor
+esperado E_t:
+
+    σ_nuevo_t = σ_t · sqrt( media_real_t((r/σ)²) / E_t )
+
+- **Clases:**
+  - generación, por tecnología (las claves de `generador`, o `default`);
+  - `intercambio`;
+  - `demanda_region`.
+
+  Las pseudo-mediciones no se calibran.
+- **media_real_t:** residuos de las 21 horas, promediados con el peso de su grupo.
+- **E_t:** caso sintético `misma_red`, sin error de modelo, con ruido = σ (nivel 1) y 10
+  semillas. El nivel 0 se corre aparte, para informar J₀.
+- **Exclusiones:** las mediciones de generación con una unidad en pmin/pmax, y las corridas que
+  no convergen.
+- **Iteración:** E_t depende de los σ, porque el ruido sintético se arma con ellos. Cada
+  iteración corre todo con los pesos de la anterior, y el proceso corta cuando los factores
+  quedan a menos de 5 % de 1.
+- **Factor:**
+  - multiplica `rel` (o `rel_pmax`) y `min_mw`;
+  - se acota a [1/3, 3] por iteración;
+  - vale 1 si la clase tiene menos de 10 residuos reales o sintéticos.
+- **Estadístico `mediana`:** compara la mediana real con la sintética. Es robusto a los
+  corredores con residuo sistemático, como los de San Juan.
+
+### σ por corredor (`clases = corredores`)
+Cada corredor es su propia clase y el resto de los σ queda fijo. El resultado va a
+`intercambio.por_corredor` de `pesos.json` (`rel` y `min_mw` por nombre de corredor). Los
+corredores que no están ahí usan los valores generales. Lo leen `build_measurements!` y la PD
+sintética con `_pesos_corredor`.
+
+- Un corredor que el caso no reproduce, con residuo sistemático, recibe un σ grande y deja de
+  pesar en la estimación. Los que el caso reproduce bien conservan o achican su σ.
+- **E por corredor:** la media sintética con ruido menos su J₀, acotada a [0,1; 1]. J₀ es el
+  residuo que la PD sintética no reproduce aun sin ruido. Sin restarlo, E salía de hasta 3,9.
+- **Cota acumulada:** el σ de cada corredor queda entre 0,5 y 10 veces el general.
+- **Corte:** el 90 % de los factores dentro de `tol`, porque con 21 horas y 20 semillas el
+  factor de cada corredor tiene ruido de muestreo.
+- Conviene correrlo con 20 semillas:
+  `... calibrar_pesos.jl <dir_zips> <salida> 4 20 6 media corredores`.
+
+**Por qué no la regla general:** con la regla por clase (test-23 del scratchpad), la generación
+térmica y la FV no convergen. La PD trae entre 150 y 260 MW por hora más de generación de la
+que el caso ubica, por máquinas sin mapear y diferencias de pérdidas. El estimador reparte ese
+sobrante en las mediciones con σ más grande: cuanto más se agranda el σ de la generación, más
+residuo absorbe.
+
+### Salidas
+| Archivo | Contenido |
+|---|---|
+| `iterN/pesos.json` | Pesos usados en la iteración N. |
+| `iterN/calibracion.csv` | Por clase: n, media y mediana real y sintética, E_t, J₀ y factor. |
+| `iterN/escenarios.csv` | Media real por clase y tipo de hora (valle, resto, pico), y su cociente con E_t. |
+| `iterN/mayores.csv` | Mediciones reales con más aporte a J. |
+| `iterN/estados.csv` | Estado de Ipopt e iteraciones de cada corrida. |
+| `historia.csv` | Factor y σ por clase en cada iteración. |
+| `pesos_propuestos.json` | Pesos después de la última iteración, con la nota `_calibracion`. |

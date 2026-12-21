@@ -12,10 +12,16 @@ function pd_hour_str(dt::DateTime)
 end
 
 """
-Obtiene el mapeo manual de componentes de la PD hacia el caso de PSSE
+Obtiene el mapeo manual de componentes de la PD hacia el caso de PSSE.
+
+Si está definida la variable de entorno `CPD_PESOS`, los pesos se leen de ese archivo en
+lugar de `src/config/pesos.json`. La usa la calibración (`test/calibracion/calibrar_pesos.jl`)
+para probar pesos sin tocar la configuración.
 """
 function get_configuration_data()
     root = joinpath(@__DIR__, "..", "config")
+    ruta(archivo) = archivo == "pesos" && !isempty(get(ENV, "CPD_PESOS", "")) ?
+        ENV["CPD_PESOS"] : "$root/$archivo.json"
 
     archivos = [
         "maqhid",
@@ -30,7 +36,7 @@ function get_configuration_data()
     config_data = Dict{String, Any}()
 
     for archivo in archivos
-        config_data[archivo] = open("$root/$archivo.json") do io 
+        config_data[archivo] = open(ruta(archivo)) do io
             data = JSON3.read(io, Dict{String, Any})
             # las claves que empiezan con "_" son notas o entradas desactivadas
             filter!(((k, _),) -> !startswith(k, "_"), data)

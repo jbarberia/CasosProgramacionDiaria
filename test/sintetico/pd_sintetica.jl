@@ -139,7 +139,8 @@ function armar_pd_sintetica(data, fecha::DateTime, dir::AbstractString; ruido=0.
             continue
         end
         p = _flujo_corredor(brns, flows) * baseMVA
-        p = ruidoso(p, sigma(p_int["rel"], p, p_int["min_mw"]))
+        pc = CasosProgramacionDiaria._pesos_corredor(p_int, name)
+        p = ruidoso(p, sigma(pc["rel"], p, pc["min_mw"]))
         # inverso de map_flows_to_case!: la PD no ve esta generación detrás del corredor
         p += something(CasosProgramacionDiaria._generacion_programada(
             Dict("VALORES_GENERADORES" => df_valores), get(corredor, "RESTAR_GENERACION", []), "H01"), 0.0)

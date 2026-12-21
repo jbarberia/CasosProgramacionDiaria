@@ -16,6 +16,15 @@ El estimador minimiza `J = Σ ((z - h(x)) / σ)²` (WLS, Abur & Expósito, sec. 
 _tecnologia(nemo::AbstractString) = length(nemo) >= 6 ? nemo[5:6] : ""
 
 
+"""
+`rel` y `min_mw` del σ de un corredor: los de `por_corredor[nombre]` si está (calibrados con
+`test/calibracion/calibrar_pesos.jl`), y si no los generales de `intercambio`.
+"""
+function _pesos_corredor(p_intercambio, nombre)
+    return merge(p_intercambio, get(get(p_intercambio, "por_corredor", Dict()), nombre, Dict()))
+end
+
+
 "σ = max(rel · |base|, min_mw), en pu"
 function _sigma(rel, base_mw, min_mw, baseMVA)
     return max(rel * abs(base_mw), min_mw) / baseMVA
@@ -64,9 +73,9 @@ function build_measurements!(data::Dict{String,Any})
     end
 
     # intercambios programados
-    p = pesos["intercambio"]
     for (_, flow) in sort(collect(get(data, "flows", Dict())), by = x -> x[2]["index"])
         z = flow["p_des"]
+        p = _pesos_corredor(pesos["intercambio"], flow["name"])
         agregar!("intercambio", flow["name"], z, _sigma(p["rel"], z * baseMVA, p["min_mw"], baseMVA), flow["branches"])
     end
 
