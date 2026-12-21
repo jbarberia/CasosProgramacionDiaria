@@ -304,6 +304,10 @@ function aplicar_factores(pesos, por_clase)
 end
 
 
+"`(rel, min_mw)` del σ de una clase"
+_sigma_valores(pesos, clase) = (b = _bloque(pesos, clase); (Float64(b[1][b[2]]), Float64(b[1]["min_mw"])))
+
+
 "σ de cada clase como `rel · min_mw` legible, para la historia"
 _sigma_str(pesos, clase) = (b = _bloque(pesos, clase); "max($(b[1][b[2]]), $(b[1]["min_mw"]) MW)")
 
@@ -378,10 +382,14 @@ function calibrar(dir_zips, salida; iteraciones=3, semillas=1:10, trabajadores=6
         append!(historia, h)
         CSV.write(joinpath(salida, "historia.csv"), historia)
         @info "iteración $it ($(round(t / 60, digits=1)) min)" factores = Dict(zip(por_clase.clase, round.(por_clase.factor, digits=3)))
-        pesos = aplicar_factores(pesos, por_clase)
+        nuevos = aplicar_factores(pesos, por_clase)
+        # no cuentan las clases que la cota acumulada de corredor no deja moverse (p. ej. los
+        # que piden achicar más estando en el piso de 0,5×)
+        libres = [f.calibrada && _sigma_valores(pesos, f.clase) != _sigma_valores(nuevos, f.clase) for f in eachrow(por_clase)]
+        pesos = nuevos
         # con un σ por corredor, algunos factores siguen oscilando por el ruido de muestreo:
         # alcanza con que el 90 % quede dentro de tol
-        desvios = abs.(por_clase.factor[por_clase.calibrada] .- 1)
+        desvios = abs.(por_clase.factor[libres] .- 1)
         criterio = clases == "corredores" ? (isempty(desvios) ? 0.0 : quantile(desvios, 0.9)) : maximum(desvios; init=0.0)
         @info "iteración $it: criterio de corte $(round(criterio, digits=3)) (tol $tol)"
         criterio < tol && break
