@@ -28,6 +28,9 @@ include("sintetico/utils.jl")
 include("sintetico/inv25hr.jl")
 include("sintetico/barrido_ruido.jl")
 
+# selección de días representativos para calibrar los pesos
+include("calibracion/test_dias.jl")
+
 # include("escenarios.jl")
 
 # elimina zips

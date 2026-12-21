@@ -35,6 +35,7 @@ Idioma del repo: español. Código, comentarios, commits y respuestas van en esp
 | `src/prob/state_estimation.jl` | `run_state_estimation` / `build_state_estimation`. |
 | `src/prob/voltage_correction.jl` | `run_voltage_correction`. |
 | `src/cases/inv26pi.sav`, `inv26va.sav` | Casos base: `get_base_case` usa el de valle (`va`, 0 a 6 h) o el de pico (`pi`, resto) del año. En `otros/` hay escenarios que no se usan. |
+| `test/calibracion/` | Selección de días representativos para calibrar los pesos. |
 | `src/config/*.json` | Mapeo manual PD → caso (ver abajo). |
 | `test/` | Tests por fecha. |
 
@@ -72,6 +73,11 @@ Idioma del repo: español. Código, comentarios, commits y respuestas van en esp
   - **Salida:** `test/output/sintetico/inv25hr/`, con un xlsx por variante.
   - **Barrido de ruido:** `test/sintetico/barrido_ruido.jl`, en `runtests` con ruido 0, 1 y 2σ y semillas 1 y 2 (5 estimaciones). Verifica que converja, que el estimador filtre el ruido de los corredores y que J crezca con ruido², con redundancia (m − n)/m ≈ 0,45. También se puede correr suelto con argumentos; el uso está en el encabezado del archivo.
   - **La verdad se abre con `cargar_verdad`**, que propaga la topología: `inv25hr` tiene 9,5 GW de máquinas en servicio en barras aisladas.
+- **Días representativos para calibrar los pesos** (`test/calibracion/`):
+  - `dias_representativos.jl` agrupa los días de la PD (k-means sobre demanda por región, generación por región y tipo, y corredores) y elige un día real por grupo, con horas de valle, resto y pico. Excluye junio de 2025 como representante: es el mes de validación de la tesis.
+  - Las fechas elegidas quedan versionadas en `fechas_calibracion.csv`. El método y el uso están en el `README.md` de la carpeta.
+  - Se corre con `julia --project=<repo> test/calibracion/dias_representativos.jl <dir_zips> <salida> [K]`. Los ZIP de 2025-01 a 2026-11 están en `Desktop/dia representativo/programacion/`.
+  - `test_dias.jl` (en `runtests`) lo prueba con las PD de la caché.
 - **Las tensiones no son observables en el estimador.** Solo hay mediciones de P, y el objetivo no tiene términos de V ni de Q. vm queda libre dentro de las cotas y la define la corrección de tensión.
 - **Para correr varias fechas, un proceso por fecha en paralelo:** `julia --project=<repo> <script> <args>`.
 - **Las corridas propias de Claude no escriben en `test/output/`.** Así no pisan ni bloquean los archivos de una corrida que el usuario tenga en curso en su REPL.
