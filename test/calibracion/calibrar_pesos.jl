@@ -24,7 +24,7 @@
 #   residuos reales o sintéticos.
 #
 # Uso:
-#   julia --project=<repo> test/calibracion/calibrar_pesos.jl <dir_zips> <salida> [iteraciones] [semillas] [trabajadores] [estadistico] [clases]
+#   julia --project=<repo> test/calibracion/calibrar_pesos.jl <dir_zips> <salida> [iteraciones] [semillas] [trabajadores] [estadistico] [clases] [pesos_inicial]
 # - <dir_zips>: carpeta con los PDyymmdd.zip de las fechas de calibración (no descarga nada).
 # - iteraciones (3), semillas (10), trabajadores (6): procesos de Julia en paralelo, cada uno
 #   con su caso de PSSE.
@@ -34,6 +34,7 @@
 #   "corredores": un σ por corredor, en `intercambio.por_corredor`, y el resto de los σ fijos.
 #   Así los corredores que el caso no reproduce pierden peso y los demás lo conservan. E_t se
 #   calcula por corredor, así que conviene usar más semillas (20).
+# - pesos_inicial: pesos de partida (por defecto src/config/pesos.json).
 # - Los pesos se pasan a los trabajadores con la variable de entorno CPD_PESOS; no se toca
 #   src/config/pesos.json.
 # Escribe en <salida>/iterN/: pesos.json (los usados), calibracion.csv (por clase),
@@ -420,7 +421,8 @@ if abspath(PROGRAM_FILE) == abspath(@__FILE__)
         estadistico in ("media", "mediana") || error("estadístico desconocido: $estadistico")
         clases = length(ARGS) >= 7 ? ARGS[7] : "general"
         clases in ("general", "corredores") || error("clases desconocidas: $clases")
-        r = calibrar(dir_zips, salida; iteraciones, semillas=1:n_semillas, trabajadores, estadistico, clases)
+        pesos_inicial = length(ARGS) >= 8 ? ARGS[8] : PESOS_REPO
+        r = calibrar(dir_zips, salida; iteraciones, semillas=1:n_semillas, trabajadores, estadistico, clases, pesos_inicial)
         show(stdout, r.historia; allrows=true, allcols=true); println()
     end
 end

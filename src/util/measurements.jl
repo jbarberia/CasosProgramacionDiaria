@@ -25,6 +25,15 @@ function _pesos_corredor(p_intercambio, nombre)
 end
 
 
+"""
+`rel` y `min_mw` del σ de la demanda neta de una región: los de `por_region[nombre]` si está
+(p. ej. GBA, cuya demanda casi solo la fija el total de la PD), y si no los generales.
+"""
+function _pesos_region(p_demanda, nombre)
+    return merge(p_demanda, get(get(p_demanda, "por_region", Dict()), nombre, Dict()))
+end
+
+
 "σ = max(rel · |base|, min_mw), en pu"
 function _sigma(rel, base_mw, min_mw, baseMVA)
     return max(rel * abs(base_mw), min_mw) / baseMVA
@@ -80,10 +89,10 @@ function build_measurements!(data::Dict{String,Any})
     end
 
     # demanda neta por región
-    p = pesos["demanda_region"]
     for (k, total) in sort(collect(get(data, "area_totals", Dict())), by = x -> parse(Int, x[1]))
         z = total["pd"]
         nombre = get(total, "nombre", "region_$k")
+        p = _pesos_region(pesos["demanda_region"], nombre)
         agregar!("demanda_region", nombre, z, _sigma(p["rel"], z * baseMVA, p["min_mw"], baseMVA), total["areas"])
     end
 

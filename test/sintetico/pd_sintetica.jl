@@ -177,7 +177,8 @@ function armar_pd_sintetica(data, fecha::DateTime, dir::AbstractString; ruido=0.
     for rge in sort(collect(keys(config["balance"]["RGE"])))
         areas = config["balance"]["RGE"][rge]
         pd = sum((get(pd_area, a, 0.0) for a in areas); init=0.0)
-        isempty(areas) || (pd = ruidoso(pd, sigma(pb["rel"], pd, pb["min_mw"])))
+        pr = CasosProgramacionDiaria._pesos_region(pb, rge)
+        isempty(areas) || (pd = ruidoso(pd, sigma(pr["rel"], pd, pr["min_mw"])))
         # inverso de map_summary_to_case!: la demanda neta de la PD incluye lo que se mide aparte
         pd += something(CasosProgramacionDiaria._demanda_a_restar(get(restar, rge, Dict()), tablas_resta, "H01"), 0.0)
         push!(df_balance, _fila_pd((TIPO="D", RGE=rge, VARIABLE="Demanda Neta"), pd))

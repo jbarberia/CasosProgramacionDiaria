@@ -53,6 +53,7 @@ Idioma del repo: español. Código, comentarios, commits y respuestas van en esp
 - `flujo_monitoreado.json`: ramas con límite térmico en el estimador (`p² + q² ≤ rate_a²`, con `rate_a` = RATEA del caso), agrupadas: cada grupo lista los `source_id` completos (en los T3, con el número de devanado al final). Lo aplica `set_branch_limits!`. Hoy tiene un grupo, `TRAFOS_220KV_GBA`: el devanado 1 (220 kV) de los 35 T3 220/132 kV de GBA.
 - `pesos.json`: σ de las mediciones y pseudo-mediciones del estimador WLS.
   - `intercambio.por_corredor` (opcional): σ propio de un corredor (`rel`, `min_mw`), calibrado con `test/calibracion/calibrar_pesos.jl`. Los demás corredores usan el general.
+  - `demanda_region.por_region` (opcional): σ propio de la demanda neta de una región (p. ej. GBA, que no tiene mediciones en 132 kV y cuya demanda fija casi solo el total de la PD).
   - La variable de entorno `CPD_PESOS` hace que `get_configuration_data` lea los pesos de otro archivo. La usa la calibración, para no tocar el del repo.
 - Los criterios por owner de PSSE están fijos en el código, porque no cambian con el caso: `CARGAS_FIJAS` y `CARGAS_NO_NEGATIVAS` en `utils.jl`, `OWNERS_HIDRO` en `component_mapper.jl`.
 
