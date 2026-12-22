@@ -110,7 +110,11 @@ sintética con `_pesos_corredor`.
   pesar en la estimación. Los que el caso reproduce bien conservan o achican su σ.
 - **E por corredor:** la media sintética con ruido menos su J₀, acotada a [0,1; 1]. J₀ es el
   residuo que la PD sintética no reproduce aun sin ruido. Sin restarlo, E salía de hasta 3,9.
-- **Cota acumulada:** el σ de cada corredor queda entre 0,5 y 10 veces el general.
+- **Cota acumulada:** el σ de cada corredor queda entre 0,5 y 2 veces el general
+  (`ACUMULADO_CORREDOR`; el tope se puede cambiar con el argumento `tope_corredor`). Con tope 10
+  (commit d28501c) los corredores sistemáticos quedaban casi ignorados, y fuera de muestra
+  (junio de 2025) empeoraban los intercambios entre regiones. El tope se eligió entre 2, 3 y 10
+  con las 7 fechas de test, no con junio: ver scratchpad test-27.
 - **Corte:** el 90 % de los factores dentro de `tol`, porque con 21 horas y 20 semillas el
   factor de cada corredor tiene ruido de muestreo.
 - Conviene correrlo con 20 semillas:

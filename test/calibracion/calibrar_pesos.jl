@@ -24,7 +24,7 @@
 #   residuos reales o sintéticos.
 #
 # Uso:
-#   julia --project=<repo> test/calibracion/calibrar_pesos.jl <dir_zips> <salida> [iteraciones] [semillas] [trabajadores] [estadistico] [clases] [pesos_inicial]
+#   julia --project=<repo> test/calibracion/calibrar_pesos.jl <dir_zips> <salida> [iteraciones] [semillas] [trabajadores] [estadistico] [clases] [pesos_inicial] [tope_corredor]
 # - <dir_zips>: carpeta con los PDyymmdd.zip de las fechas de calibración (no descarga nada).
 # - iteraciones (3), semillas (10), trabajadores (6): procesos de Julia en paralelo, cada uno
 #   con su caso de PSSE.
@@ -35,6 +35,8 @@
 #   Así los corredores que el caso no reproduce pierden peso y los demás lo conservan. E_t se
 #   calcula por corredor, así que conviene usar más semillas (20).
 # - pesos_inicial: pesos de partida (por defecto src/config/pesos.json).
+# - tope_corredor: σ máximo de un corredor, en veces el general de intercambio (por defecto
+#   ACUMULADO_CORREDOR[2]). El piso queda en ACUMULADO_CORREDOR[1].
 # - Los pesos se pasan a los trabajadores con la variable de entorno CPD_PESOS; no se toca
 #   src/config/pesos.json.
 # Escribe en <salida>/iterN/: pesos.json (los usados), calibracion.csv (por clase),
@@ -59,7 +61,7 @@ const CASO_SINTETICO = joinpath(_REPO, "test", "sintetico", "inv25hr.sav")
 const FECHA_SINTETICA = DateTime(2026, 2, 4, 14)   # hora de resto: get_base_case → inv26pi
 const MUESTRAS_MINIMAS = 10
 const FACTOR_MAXIMO = 3.0
-const ACUMULADO_CORREDOR = (0.5, 10.0)   # σ de un corredor respecto del general de intercambio
+const ACUMULADO_CORREDOR = (0.5, 2.0)    # σ de un corredor respecto del general de intercambio
 const E_CORREDOR = (0.1, 1.0)             # cotas del valor esperado por corredor
 const ESTADOS_OK = ("LOCALLY_SOLVED", "OPTIMAL", "ALMOST_LOCALLY_SOLVED")
 
@@ -286,9 +288,9 @@ end
 
 """
 Multiplica `rel` y `min_mw` de cada clase calibrada por su factor (copia de `pesos`). El σ de
-cada corredor queda entre ACUMULADO_CORREDOR veces el general de `intercambio`.
+cada corredor queda entre ACUMULADO_CORREDOR[1] y `tope_corredor` veces el general de `intercambio`.
 """
-function aplicar_factores(pesos, por_clase)
+function aplicar_factores(pesos, por_clase; tope_corredor=ACUMULADO_CORREDOR[2])
     nuevos = deepcopy(pesos)
     for f in eachrow(por_clase)
         f.calibrada || continue
@@ -296,7 +298,7 @@ function aplicar_factores(pesos, por_clase)
         factor = f.factor
         if startswith(f.clase, "intercambio:")
             acumulado = bloque[rel] / nuevos["intercambio"]["rel"]
-            factor = clamp(acumulado * factor, ACUMULADO_CORREDOR...) / acumulado
+            factor = clamp(acumulado * factor, ACUMULADO_CORREDOR[1], tope_corredor) / acumulado
         end
         bloque[rel] = round(bloque[rel] * factor; sigdigits=3)
         bloque["min_mw"] = round(bloque["min_mw"] * factor; sigdigits=3)
@@ -355,7 +357,8 @@ Itera la regla de calibración desde `src/config/pesos.json`. Devuelve
 `(pesos, historia)` y escribe `<salida>/pesos_propuestos.json` y `<salida>/historia.csv`.
 """
 function calibrar(dir_zips, salida; iteraciones=3, semillas=1:10, trabajadores=6,
-                  estadistico="media", clases="general", tol=0.05, pesos_inicial=PESOS_REPO)
+                  estadistico="media", clases="general", tol=0.05, pesos_inicial=PESOS_REPO,
+                  tope_corredor=ACUMULADO_CORREDOR[2])
     mkpath(salida)
     fechas = CSV.read(FECHAS_CSV, DataFrame; types=Dict(:fecha => String))
     tareas = tareas_calibracion(fechas, semillas)
@@ -383,7 +386,7 @@ function calibrar(dir_zips, salida; iteraciones=3, semillas=1:10, trabajadores=6
         append!(historia, h)
         CSV.write(joinpath(salida, "historia.csv"), historia)
         @info "iteración $it ($(round(t / 60, digits=1)) min)" factores = Dict(zip(por_clase.clase, round.(por_clase.factor, digits=3)))
-        nuevos = aplicar_factores(pesos, por_clase)
+        nuevos = aplicar_factores(pesos, por_clase; tope_corredor)
         # no cuentan las clases que la cota acumulada de corredor no deja moverse (p. ej. los
         # que piden achicar más estando en el piso de 0,5×)
         libres = [f.calibrada && _sigma_valores(pesos, f.clase) != _sigma_valores(nuevos, f.clase) for f in eachrow(por_clase)]
@@ -397,7 +400,7 @@ function calibrar(dir_zips, salida; iteraciones=3, semillas=1:10, trabajadores=6
     end
     commit = try readchomp(`git -C $(_REPO) rev-parse --short HEAD`) catch; "?" end
     pesos["_calibracion"] = "Calibrado el $(today()) con test/calibracion/calibrar_pesos.jl (commit $commit, " *
-        "clases $clases, estadístico $estadistico, $(maximum(historia.iteracion) + 1) iteraciones, $(length(semillas)) semillas): " *
+        "clases $clases" * (clases == "corredores" ? ", tope $(tope_corredor)× el general" : "") * ", estadístico $estadistico, $(maximum(historia.iteracion) + 1) iteraciones, $(length(semillas)) semillas): " *
         "σ_t · sqrt(media_real((r/σ)²) / E_t) por clase, con las horas de test/calibracion/fechas_calibracion.csv " *
         "y E_t del caso sintético misma_red con ruido = σ. Pseudo-mediciones sin calibrar."
     escribir_pesos(joinpath(salida, "pesos_propuestos.json"), pesos)
@@ -422,7 +425,8 @@ if abspath(PROGRAM_FILE) == abspath(@__FILE__)
         clases = length(ARGS) >= 7 ? ARGS[7] : "general"
         clases in ("general", "corredores") || error("clases desconocidas: $clases")
         pesos_inicial = length(ARGS) >= 8 ? ARGS[8] : PESOS_REPO
-        r = calibrar(dir_zips, salida; iteraciones, semillas=1:n_semillas, trabajadores, estadistico, clases, pesos_inicial)
+        tope_corredor = length(ARGS) >= 9 ? parse(Float64, ARGS[9]) : ACUMULADO_CORREDOR[2]
+        r = calibrar(dir_zips, salida; iteraciones, semillas=1:n_semillas, trabajadores, estadistico, clases, pesos_inicial, tope_corredor)
         show(stdout, r.historia; allrows=true, allcols=true); println()
     end
 end
