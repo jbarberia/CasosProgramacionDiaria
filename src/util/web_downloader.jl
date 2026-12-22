@@ -68,7 +68,8 @@ end
 """
     download_zip_file(datos_archivo, dir=".")
 
-Descarga el archivo ZIP dado por los metadatos en la carpeta `dir`.
+Descarga el archivo ZIP dado por los metadatos en la carpeta `dir`. Falla si la respuesta
+no es un ZIP.
 """
 function download_zip_file(datos_archivo, dir::AbstractString=".")
     params = Dict(
@@ -79,6 +80,13 @@ function download_zip_file(datos_archivo, dir::AbstractString=".")
     zipfilename = joinpath(dir, datos_archivo["adjuntos"][1]["nombre"])
     r = _get_cammesa("$BASEURL/public/findAttachmentByNemoId", params,
         "descargar el archivo $(basename(zipfilename))"; readtimeout=120)
+
+    # a veces CAMMESA responde 200 con otro documento (un listado de texto, o un JSON de
+    # "Archivo no encontrado"): no se guarda nada que no sea un ZIP
+    if length(r.body) < 4 || r.body[1:4] != UInt8['P', 'K', 0x03, 0x04]
+        inicio = String(r.body[1:min(end, 80)])
+        error("CAMMESA devolvió un archivo que no es ZIP para $(basename(zipfilename)): $(repr(inicio))")
+    end
 
     # escribe en un temporal y renombra: otro proceso puede estar descargando la misma fecha
     mkpath(dir)
@@ -124,20 +132,23 @@ end
 
 
 """
-    parse_programacion(zipfile::AbstractString)
+    parse_programacion(zipfile::AbstractString; tablas=nothing)
 
-Lee todos los CSV dentro del ZIP y los guarda como DataFrames.
+Lee los CSV del ZIP y los guarda como DataFrames, con los nombres de tablas y columnas en
+mayúsculas. Con `tablas` (p.ej. `["BALANCE"]`) lee solo esas.
 """
-function parse_programacion(zipfile::AbstractString)
+function parse_programacion(zipfile::AbstractString; tablas=nothing)
     dataframes = Dict{String,DataFrame}()
 
     z = ZipFile.Reader(zipfile)
     try
         for f in z.files
             if endswith(f.name, ".csv")
+                nombre = uppercase(replace(f.name, ".csv" => ""))
+                tablas === nothing || nombre in tablas || continue
                 df = CSV.read(f, DataFrame)
                 rename!(uppercase, df)
-                dataframes[uppercase(replace(f.name, ".csv" => ""))] = df
+                dataframes[nombre] = df
             end
         end
     finally

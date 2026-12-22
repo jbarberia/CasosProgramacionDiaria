@@ -12,10 +12,16 @@ function pd_hour_str(dt::DateTime)
 end
 
 """
-Obtiene el mapeo manual de componentes de la PD hacia el caso de PSSE
+Obtiene el mapeo manual de componentes de la PD hacia el caso de PSSE.
+
+Si está definida la variable de entorno `CPD_PESOS`, los pesos se leen de ese archivo en
+lugar de `src/config/pesos.json`. La usa la calibración (`test/calibracion/calibrar_pesos.jl`)
+para probar pesos sin tocar la configuración.
 """
 function get_configuration_data()
     root = joinpath(@__DIR__, "..", "config")
+    ruta(archivo) = archivo == "pesos" && !isempty(get(ENV, "CPD_PESOS", "")) ?
+        ENV["CPD_PESOS"] : "$root/$archivo.json"
 
     archivos = [
         "maqhid",
@@ -30,7 +36,7 @@ function get_configuration_data()
     config_data = Dict{String, Any}()
 
     for archivo in archivos
-        config_data[archivo] = open("$root/$archivo.json") do io 
+        config_data[archivo] = open(ruta(archivo)) do io
             data = JSON3.read(io, Dict{String, Any})
             # las claves que empiezan con "_" son notas o entradas desactivadas
             filter!(((k, _),) -> !startswith(k, "_"), data)
@@ -365,6 +371,50 @@ end
 
 
 """
+    _tabla_interconexiones(programacion, horas)
+
+Flujo de cada par de nodos de `INTERCONEXIONES` en las columnas `horas` (p.ej. `["H14"]`),
+en MW, en los dos sentidos: `[nodo2, nodo1]` lleva el flujo con el signo cambiado.
+"""
+function _tabla_interconexiones(programacion, horas)
+    tabla = Dict{Vector{String},Vector{Float64}}()
+    inter = programacion["INTERCONEXIONES"]
+    for fila in eachrow(inter)
+        valor = Float64[coalesce(fila[h], NaN) for h in horas]
+        tabla[[string(fila.NODO1), string(fila.NODO2)]] = valor
+        tabla[[string(fila.NODO2), string(fila.NODO1)]] = -valor
+    end
+    return tabla
+end
+
+
+"""
+    _flujo_programado(tabla, programacion, corredor, horas)
+
+Flujo programado (MW) de un corredor de intercambios.json en las columnas `horas`: suma de
+sus pares de la PD menos los generadores de `RESTAR_GENERACION`. `nothing` si falta un par
+o un generador en la PD.
+"""
+function _flujo_programado(tabla, programacion, corredor, horas)
+    total = zeros(length(horas))
+    for par in corredor["PD"]
+        valor = get(tabla, String.(par), nothing)
+        valor === nothing && return nothing
+        total .+= valor
+    end
+    nemos = get(corredor, "RESTAR_GENERACION", [])
+    if !isempty(nemos)
+        for (k, h) in enumerate(horas)
+            generacion = _generacion_programada(programacion, nemos, h)
+            generacion === nothing && return nothing
+            total[k] -= generacion
+        end
+    end
+    return total
+end
+
+
+"""
 Mapea los datos a la entrada flows, para poder tener mas control
 sobre interfaces y limites inter-areas que involucren mas de una linea.
 
@@ -376,12 +426,7 @@ function map_flows_to_case!(data, programacion)
     config = get_configuration_data()
     hora_str = pd_hour_str(data["datetime"])
     
-    flujo_programado = Dict{Any, Float64}()
-    datos_interconexiones = programacion["INTERCONEXIONES"][!, ["NODO1", "NODO2", hora_str]]
-    for (nodo1, nodo2, valor) in datos_interconexiones |> eachrow                
-        flujo_programado[[nodo1, nodo2]] = valor
-        flujo_programado[[nodo2, nodo1]] = -valor
-    end
+    tabla = _tabla_interconexiones(programacion, [hora_str])
     
     source2index = Dict(brn["source_id"][2:end] => i for (i, brn) in data["branch"])
     data["flows"] = Dict{String, Any}()
@@ -416,29 +461,12 @@ function map_flows_to_case!(data, programacion)
             continue            
         end
         
-        p_des = 0.0
-        skip = false   
-        for interconexion in dato_intercambio["PD"]
-            val = get(flujo_programado, interconexion, nothing)
-            if val === nothing
-                skip = true
-                break
-            else
-                p_des += val / baseMVA
-            end
-        end
-
-        if skip
-            @warn "intercambio $name omitido por no encontrarlo en programación diaria"
+        flujo = _flujo_programado(tabla, programacion, dato_intercambio, [hora_str])
+        if flujo === nothing
+            @warn "intercambio $name omitido: falta en la programación diaria un par o un generador de RESTAR_GENERACION"
             continue
         end
-
-        generacion = _generacion_programada(programacion, get(dato_intercambio, "RESTAR_GENERACION", []), hora_str)
-        if generacion === nothing
-            @warn "intercambio $name omitido: falta en la PD un generador de RESTAR_GENERACION"
-            continue
-        end
-        p_des -= generacion / baseMVA
+        p_des = flujo[1] / baseMVA
         
         data["flows"][string(flow_idx)] = Dict(
             "index" => flow_idx,

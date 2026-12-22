@@ -139,7 +139,8 @@ function armar_pd_sintetica(data, fecha::DateTime, dir::AbstractString; ruido=0.
             continue
         end
         p = _flujo_corredor(brns, flows) * baseMVA
-        p = ruidoso(p, sigma(p_int["rel"], p, p_int["min_mw"]))
+        pc = CasosProgramacionDiaria._pesos_corredor(p_int, name)
+        p = ruidoso(p, sigma(pc["rel"], p, pc["min_mw"]))
         # inverso de map_flows_to_case!: la PD no ve esta generación detrás del corredor
         p += something(CasosProgramacionDiaria._generacion_programada(
             Dict("VALORES_GENERADORES" => df_valores), get(corredor, "RESTAR_GENERACION", []), "H01"), 0.0)
@@ -176,7 +177,8 @@ function armar_pd_sintetica(data, fecha::DateTime, dir::AbstractString; ruido=0.
     for rge in sort(collect(keys(config["balance"]["RGE"])))
         areas = config["balance"]["RGE"][rge]
         pd = sum((get(pd_area, a, 0.0) for a in areas); init=0.0)
-        isempty(areas) || (pd = ruidoso(pd, sigma(pb["rel"], pd, pb["min_mw"])))
+        pr = CasosProgramacionDiaria._pesos_region(pb, rge)
+        isempty(areas) || (pd = ruidoso(pd, sigma(pr["rel"], pd, pr["min_mw"])))
         # inverso de map_summary_to_case!: la demanda neta de la PD incluye lo que se mide aparte
         pd += something(CasosProgramacionDiaria._demanda_a_restar(get(restar, rge, Dict()), tablas_resta, "H01"), 0.0)
         push!(df_balance, _fila_pd((TIPO="D", RGE=rge, VARIABLE="Demanda Neta"), pd))
