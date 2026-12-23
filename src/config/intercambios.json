@@ -834,6 +834,14 @@
         "PSSE": [["LII", 4004, 4008, "1 "]],
         "PD": [["C.ELIA 5", " SGR.A 5"]]
     },
+    "LIT_CAMPANA_C.ELIA": {
+        "PSSE": [["LII", 2002, 4004, "1 "]],
+        "PD": [["CAMPAN 5","C.ELIA 5"]]
+    },
+    "LIT_M.BELG_C.ELIA": {
+        "PSSE": [["LII", 2003, 4004, "1 "]],
+        "PD": [["BELGRA 5", "C.ELIA 5"]]
+    },
     "LIT_C.ELIA_S.JAVIER": {
         "PSSE": [["LII", 4004, 90080, "1 "]],
         "PD": [["C.ELIA 5", "FRURU2 5"]]
