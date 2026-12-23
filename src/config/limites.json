@@ -2483,7 +2483,7 @@
         "component": "gen",
         "source_id": ["ME", 4619, "1 "],
         "pmin": 0.00,
-        "pmax": 1.50
+        "pmax": 1.70
     },
     "TIMBTG01": {
         "component": "gen",
